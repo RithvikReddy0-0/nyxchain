@@ -1,0 +1,41 @@
+05:48:38 [node1 h=0 f=0] START   validator nyx0657d65fd8f5c918af0c0dfac0eed77581a578e0 | p2p 127.0.0.1:7201 | dashboard http://127.0.0.1:8201/
+05:48:40 [node1 h=0 f=0] PEER    connected to 127.0.0.1:7203
+05:48:40 [node1 h=0 f=0] PEER    connected to 127.0.0.1:7202
+05:48:40 [node1 h=0 f=0] PEER    connected to 127.0.0.1:7204
+05:48:43 [node1 h=1 f=0] BLOCK   #1 slot 1 by nyx022bf3.. txs=0 votes=0 e116f2b407
+05:48:44 [node1 h=2 f=1] BLOCK   #2 slot 2 by ME txs=0 votes=4 f6f275ecd3
+05:48:44 [node1 h=2 f=1] FINAL   block #1 finalized (e116f2b407)
+05:48:45 [node1 h=3 f=2] BLOCK   #3 slot 3 by ME txs=0 votes=4 75f59ecf1d
+05:48:45 [node1 h=3 f=2] FINAL   block #2 finalized (f6f275ecd3)
+05:48:45 [node1 h=3 f=2] TX      deploy 0 from nyx8e36b2.. nonce=0
+05:48:46 [node1 h=4 f=3] BLOCK   #4 slot 4 by nyx022bf3.. txs=1 votes=4 7194d35dc4
+05:48:46 [node1 h=4 f=3] CONTRACT nyx254436.. deployed gas=312 fee=4 ok, logs=[]
+05:48:46 [node1 h=4 f=3] FINAL   block #3 finalized (75f59ecf1d)
+05:48:46 [node1 h=4 f=3] TX      call 500 from nyx8e36b2.. nonce=1
+05:48:47 [node1 h=5 f=4] BLOCK   #5 slot 5 by nyx022bf3.. txs=1 votes=4 207b425aa1
+05:48:47 [node1 h=5 f=4] CONTRACT nyx254436.. deposit() gas=81 fee=1 ok, logs=['funded']
+05:48:47 [node1 h=5 f=4] FINAL   block #4 finalized (7194d35dc4)
+05:48:47 [node1 h=5 f=4] TX      call 0 from nyxf1be63.. nonce=0
+05:48:48 [node1 h=6 f=5] BLOCK   #6 slot 6 by nyx022bf3.. txs=1 votes=4 2b52753334
+05:48:48 [node1 h=6 f=5] CONTRACT nyx254436.. release() gas=500 fee=5 REVERTED: require failed: only the buyer or arbiter can release
+05:48:48 [node1 h=6 f=5] FINAL   block #5 finalized (207b425aa1)
+05:48:48 [node1 h=6 f=5] TX      call 0 from nyx23927c.. nonce=0
+05:48:49 [node1 h=7 f=6] BLOCK   #7 slot 7 by nyxaf4b74.. txs=1 votes=4 134262e03f
+05:48:49 [node1 h=7 f=6] CONTRACT nyx254436.. release() gas=105 fee=2 ok, logs=['released']
+05:48:49 [node1 h=7 f=6] FINAL   block #6 finalized (2b52753334)
+05:48:50 [node1 h=8 f=7] BLOCK   #8 slot 8 by nyx022bf3.. txs=0 votes=4 e2408748ad
+05:48:50 [node1 h=8 f=7] FINAL   block #7 finalized (134262e03f)
+05:48:51 [node1 h=9 f=8] BLOCK   #9 slot 9 by ME txs=0 votes=4 3969db74e2
+05:48:51 [node1 h=9 f=8] FINAL   block #8 finalized (e2408748ad)
+05:48:52 [node1 h=10 f=9] BLOCK   #10 slot 10 by nyx022bf3.. txs=0 votes=4 9ad25766ef
+05:48:52 [node1 h=10 f=9] FINAL   block #9 finalized (3969db74e2)
+05:48:53 [node1 h=11 f=10] BLOCK   #11 slot 11 by nyx022bf3.. txs=0 votes=4 309e201b62
+05:48:53 [node1 h=11 f=10] FINAL   block #10 finalized (9ad25766ef)
+05:48:54 [node1 h=12 f=11] BLOCK   #12 slot 12 by nyx83cf38.. txs=0 votes=4 cb20ddd262
+05:48:54 [node1 h=12 f=11] FINAL   block #11 finalized (309e201b62)
+05:48:55 [node1 h=13 f=12] BLOCK   #13 slot 13 by nyx83cf38.. txs=0 votes=4 c25e4ad74f
+05:48:55 [node1 h=13 f=12] FINAL   block #12 finalized (cb20ddd262)
+05:48:56 [node1 h=14 f=13] BLOCK   #14 slot 14 by nyx83cf38.. txs=0 votes=4 3fe2786906
+05:48:56 [node1 h=14 f=13] FINAL   block #13 finalized (c25e4ad74f)
+05:48:57 [node1 h=15 f=14] BLOCK   #15 slot 15 by ME txs=0 votes=4 fc3dfddd36
+05:48:57 [node1 h=15 f=14] FINAL   block #14 finalized (3fe2786906)

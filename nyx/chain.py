@@ -4,6 +4,7 @@ import time
 from .block import Block, InvalidBlock, body_root, make_genesis_block
 from .consensus import current_slot, missed_proposers, select_proposer, slot_start_ms
 from .params import (
+    BLOCK_GAS_LIMIT,
     BLOCK_REWARD,
     MAX_EVIDENCE_PER_BLOCK,
     MAX_TXS_PER_BLOCK,
@@ -241,12 +242,19 @@ class Chain:
             st.score_votes(due, duty)
 
         # 6. Transactions.
-        fees = 0
+        fees, receipts = 0, []
+        if sum(tx.gas_budget for tx in block.txs) > BLOCK_GAS_LIMIT:
+            raise InvalidBlock(f"contract transactions exceed the block gas limit of {BLOCK_GAS_LIMIT}")
         for tx in block.txs:
             try:
+                st.last_receipt = None
                 fees += st.apply_tx(tx, block.height)
             except InvalidTx as e:
                 raise InvalidBlock(f"tx {tx.hash[:10]}: {e}")
+            if st.last_receipt:
+                receipts.append(st.last_receipt)
+        st.last_receipt = None
+        ev_log["receipts"] = receipts
 
         # 7. Reward the proposer: coins, and one successful duty for proposing.
         st.reward(block.proposer_address, BLOCK_REWARD + fees)

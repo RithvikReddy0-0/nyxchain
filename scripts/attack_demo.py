@@ -3,7 +3,7 @@
   python scripts/attack_demo.py
 
 node4 runs in attack mode. On its first turn after block 6 it signs TWO different
-blocks for the same slot, sends one to each half of the network, and votes for
+blocks for the same slot, sends one to node1 and the other to the rest, and votes for
 both. Honest nodes see both signed blocks, build the proof (evidence), and the
 next honest proposer puts it on chain: node4 loses half its stake, its
 reputation goes to zero, and it is removed from the validator set.
@@ -63,7 +63,7 @@ def main():
         print(f"   evidence in block #{blk.get('height')}: {[e['kind'] for e in ev]}")
         check("the block carries the signed proof", len(ev) >= 1)
         if SHOTS:
-            screenshot(node_url(1, BP) + "/", os.path.join(SHOTS, "04_byzantine_slashed.png"))
+            screenshot(node_url(1, BP) + "/", os.path.join(SHOTS, "05_byzantine_slashed.png"))
 
         heading("4. Network after the attack")
         f0 = status(1, BP)["finalized_height"]

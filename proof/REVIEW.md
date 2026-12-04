@@ -26,4 +26,8 @@ After reputation was redefined as recent reliability and the 30 % voting-weight 
 
 ## After the fixes
 
-30/30 unit tests (stable over 20 runs), 20/20 demo checks, 9/9 attack checks, benchmark unchanged (446–509 tx/s, finality 1.0 s median, recovery 0.71 s). See the other files in this folder.
+30/30 unit tests (stable over 20 runs), 20/20 demo checks, 9/9 attack checks, benchmark unchanged. See the other files in this folder.
+
+## Smart-contract layer (added after the review)
+
+While adding contracts we found and fixed one more design hole ourselves: with a gas budget equal to fee × 100 and no upper bound, a rich attacker could pay for a multi-million-step loop and make every node spend seconds validating one block. Fixed with a per-transaction cap (50,000 gas) and a per-block cap (200,000 gas, about 50 ms of work), covered by `test_gas_caps_bound_the_work_an_attacker_can_buy`. Current totals: 39/39 unit tests, 20/20 demo, 9/9 attack, 11/11 contract and 8/8 contract-attack checks; benchmark 448–498 tx/s, finality 1.02 s median, recovery 0.71 s.

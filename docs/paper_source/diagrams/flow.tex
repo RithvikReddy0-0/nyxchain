@@ -1,0 +1,39 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{nyx}{HTML}{5B4BD6}
+\definecolor{nyx2}{HTML}{0F9D8A}
+\definecolor{vmc}{HTML}{B4237A}
+\begin{document}
+\sffamily
+\begin{tikzpicture}[
+  head/.style={draw=#1!80,fill=#1!9,rounded corners=3pt,minimum height=11mm,text width=2.9cm,align=center,font=\small\bfseries},
+  act/.style={draw=#1!70,fill=#1!7,rounded corners=2pt,align=center,font=\scriptsize,inner sep=3pt,text width=2.8cm},
+  msg/.style={-{Stealth[length=2.2mm]},draw=black!70,thick},
+  ret/.style={-{Stealth[length=2.2mm]},draw=black!55,thick,dashed},
+  lab/.style={font=\scriptsize,fill=white,inner sep=1.5pt,align=center}]
+\def\X{3.35}
+\foreach \i/\name/\c in {0/{User wallet\\(CLI)}/nyx2, 1/{Node A\\HTTP API + mempool}/nyx2, 2/{P2P network\\(gossip)}/nyx2,
+                       3/{Proposer\\(slot leader)}/nyx, 4/{All validators\\(every node)}/nyx, 5/{NyxVM +\\contract storage}/vmc} {
+  \node[head=\c] (h\i) at (\i*\X,0) {\name};
+  \draw[black!30,dashed,thick] (h\i.south) -- (\i*\X,-15.4);
+}
+% 1. submit
+\draw[msg] (0,-1.3) -- node[lab,above]{1. POST /tx: signed \texttt{call}(escrow, deposit, 500 NYX)} (1*\X,-1.3);
+\node[act=nyx2] at (1*\X,-2.25) {2. check format, Ed25519 signature, nonce, balance, gas cap $\Rightarrow$ mempool};
+\draw[msg] (1*\X,-3.2) -- node[lab,above]{3. gossip tx} (2*\X,-3.2);
+\draw[msg] (2*\X,-3.2) -- node[lab,above]{to every node} (4*\X,-3.2);
+% 4. proposer
+\node[act=nyx,text width=3.1cm] at (3*\X,-4.4) {4. wins slot lottery (stake $\times$ reputation); packs txs ($\leq$ 200k gas), votes, evidence; signs block};
+\draw[msg] (3*\X,-5.7) -- node[lab,above]{5. gossip block to every node} (4*\X+0.02,-5.7);
+\node[act=nyx] at (4*\X,-6.6) {6. verify proposer, signatures, Merkle root, nonces};
+\draw[msg] (4*\X,-7.6) -- node[lab,above]{7. run contract call (gas-metered)} (5*\X,-7.6);
+\node[act=vmc] at (5*\X,-8.45) {SLOAD / SSTORE, SEND, REQUIRE; stop at gas limit};
+\draw[ret] (5*\X,-9.75) -- node[lab,below]{8. new storage + balances, receipt\\(ok / reverted / out of gas)} (4*\X,-9.75);
+\draw[msg] (4*\X,-11.1) -- node[lab,above]{9. signed finality votes} (3*\X,-11.1);
+\node[act=nyx] at (3*\X,-12.0) {10. next block carries the votes};
+\node[act=nyx] at (4*\X,-12.9) {11. votes $\geq$ 2/3 of weight $\Rightarrow$ block final on every node};
+\draw[msg] (0,-13.95) -- node[lab,above]{12. GET /receipt, /contract} (1*\X,-13.95);
+\draw[ret] (1*\X,-14.95) -- node[lab,above]{status, gas used, fee, logs,\\contract storage} (0,-14.95);
+\end{tikzpicture}
+\end{document}

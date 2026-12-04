@@ -1,0 +1,100 @@
+05:49:38 [node4 h=0 f=0] START   validator nyx7d60fe62fd1837d63f512d2729a88b8bf19d8b98 | p2p 127.0.0.1:7304 | dashboard http://127.0.0.1:8304/
+05:49:38 [node4 h=0 f=0] PEER    connected to 127.0.0.1:7301
+05:49:40 [node4 h=0 f=0] PEER    connected to 127.0.0.1:7303
+05:49:40 [node4 h=0 f=0] PEER    connected to 127.0.0.1:7302
+05:49:43 [node4 h=1 f=0] BLOCK   #1 slot 1 by ME txs=0 votes=0 d4ee03eb0f
+05:49:44 [node4 h=2 f=1] BLOCK   #2 slot 2 by nyxa30a45.. txs=0 votes=4 77222a90e8
+05:49:44 [node4 h=2 f=1] FINAL   block #1 finalized (d4ee03eb0f)
+05:49:45 [node4 h=3 f=2] BLOCK   #3 slot 3 by ME txs=0 votes=4 10705c107b
+05:49:45 [node4 h=3 f=2] FINAL   block #2 finalized (77222a90e8)
+05:49:45 [node4 h=3 f=2] TX      deploy 0 from nyxd18de4.. nonce=0
+05:49:46 [node4 h=4 f=3] BLOCK   #4 slot 4 by nyxa30a45.. txs=1 votes=4 3faaad6287
+05:49:46 [node4 h=4 f=3] CONTRACT nyxc2025c.. deployed gas=86 fee=1 ok, logs=[]
+05:49:46 [node4 h=4 f=3] FINAL   block #3 finalized (10705c107b)
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=1
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=2
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=3
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=4
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=5
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=6
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=7
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=8
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=9
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=10
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=11
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=12
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=13
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=14
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=15
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=16
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=17
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=18
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=19
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=20
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=21
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=22
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=23
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=24
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=25
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=26
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=27
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=28
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=29
+05:49:46 [node4 h=4 f=3] TX      call 0 from nyxd18de4.. nonce=30
+05:49:46 [node4 h=4 f=3] TX      transfer 25 from nyx84cd14.. nonce=0
+05:49:47 [node4 h=5 f=4] BLOCK   #5 slot 5 by ME txs=5 votes=4 78758a8831
+05:49:47 [node4 h=5 f=4] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:47 [node4 h=5 f=4] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:47 [node4 h=5 f=4] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:47 [node4 h=5 f=4] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:47 [node4 h=5 f=4] FINAL   block #4 finalized (3faaad6287)
+05:49:48 [node4 h=6 f=5] BLOCK   #6 slot 6 by nyxa30a45.. txs=4 votes=4 10c8a59185
+05:49:48 [node4 h=6 f=5] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:48 [node4 h=6 f=5] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:48 [node4 h=6 f=5] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:48 [node4 h=6 f=5] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:48 [node4 h=6 f=5] FINAL   block #5 finalized (78758a8831)
+05:49:49 [node4 h=7 f=6] BLOCK   #7 slot 7 by nyx204ee0.. txs=4 votes=4 b0f0d44ad5
+05:49:49 [node4 h=7 f=6] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:49 [node4 h=7 f=6] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:49 [node4 h=7 f=6] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:49 [node4 h=7 f=6] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:49 [node4 h=7 f=6] FINAL   block #6 finalized (10c8a59185)
+05:49:50 [node4 h=8 f=7] BLOCK   #8 slot 8 by ME txs=4 votes=4 2a4f6f3587
+05:49:50 [node4 h=8 f=7] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:50 [node4 h=8 f=7] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:50 [node4 h=8 f=7] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:50 [node4 h=8 f=7] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:50 [node4 h=8 f=7] FINAL   block #7 finalized (b0f0d44ad5)
+05:49:51 [node4 h=9 f=8] BLOCK   #9 slot 9 by ME txs=4 votes=4 2d720dadf8
+05:49:51 [node4 h=9 f=8] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:51 [node4 h=9 f=8] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:51 [node4 h=9 f=8] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:51 [node4 h=9 f=8] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:51 [node4 h=9 f=8] FINAL   block #8 finalized (2a4f6f3587)
+05:49:52 [node4 h=10 f=9] BLOCK   #10 slot 10 by ME txs=4 votes=4 2d4e0a8a91
+05:49:52 [node4 h=10 f=9] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:52 [node4 h=10 f=9] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:52 [node4 h=10 f=9] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:52 [node4 h=10 f=9] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:52 [node4 h=10 f=9] FINAL   block #9 finalized (2d720dadf8)
+05:49:53 [node4 h=11 f=10] BLOCK   #11 slot 11 by ME txs=4 votes=4 dd1d2714f6
+05:49:53 [node4 h=11 f=10] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:53 [node4 h=11 f=10] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:53 [node4 h=11 f=10] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:53 [node4 h=11 f=10] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:53 [node4 h=11 f=10] FINAL   block #10 finalized (2d4e0a8a91)
+05:49:54 [node4 h=12 f=11] BLOCK   #12 slot 12 by nyx119b9e.. txs=2 votes=4 53255cf2ba
+05:49:54 [node4 h=12 f=11] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:54 [node4 h=12 f=11] CONTRACT nyxc2025c.. spin() gas=50000 fee=500 OUT_OF_GAS: out of gas after 50000 gas (limit 50000)
+05:49:54 [node4 h=12 f=11] FINAL   block #11 finalized (dd1d2714f6)
+05:49:55 [node4 h=13 f=12] BLOCK   #13 slot 13 by nyx204ee0.. txs=0 votes=4 6dca60cf61
+05:49:55 [node4 h=13 f=12] FINAL   block #12 finalized (53255cf2ba)
+05:49:56 [node4 h=14 f=13] BLOCK   #14 slot 14 by nyx204ee0.. txs=0 votes=4 2195054629
+05:49:56 [node4 h=14 f=13] FINAL   block #13 finalized (6dca60cf61)
+05:49:57 [node4 h=15 f=14] BLOCK   #15 slot 15 by nyx119b9e.. txs=0 votes=4 3c6033d9cd
+05:49:57 [node4 h=15 f=14] FINAL   block #14 finalized (2195054629)
+05:49:58 [node4 h=16 f=15] BLOCK   #16 slot 16 by nyx204ee0.. txs=0 votes=4 b246c1103b
+05:49:58 [node4 h=16 f=15] FINAL   block #15 finalized (3c6033d9cd)
+05:49:59 [node4 h=17 f=16] BLOCK   #17 slot 17 by ME txs=0 votes=4 5da5cfa886
+05:49:59 [node4 h=17 f=16] FINAL   block #16 finalized (b246c1103b)

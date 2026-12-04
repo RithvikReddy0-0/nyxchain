@@ -1,4 +1,3 @@
-NyxChain reputation simulation -- 2026-11-23 06:23 UTC
 simulated 300 blocks; final reputation:
   Founder        100.0%   (at block 150: 96.5%)
   Newcomer        99.8%   (at block 150: 93.0%)

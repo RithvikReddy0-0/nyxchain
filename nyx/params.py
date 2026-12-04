@@ -35,12 +35,6 @@ MAX_SHARE_NUM = 3
 MAX_SHARE_DEN = 10
 MAX_BOOST = 2
 
-# Finality needs 2/3, so it stalls only if more than 1/3 of weight is offline. Keeping every
-# validator below 1/3 means no one, however rich, can stall finality alone or come close
-# to finalizing alone. Applies when it can be met (4 or more validators).
-MAX_SHARE_NUM = 3
-MAX_SHARE_DEN = 10
-
 # Finality
 FINALITY_NUM = 2          # a block is final once votes from >= 2/3 of total weight are on chain
 FINALITY_DEN = 3
@@ -51,6 +45,12 @@ SLASH_NUM = 1             # an equivocating validator loses 1/2 of its stake and
 SLASH_DEN = 2
 WHISTLEBLOWER_NUM = 1     # the proposer that includes the evidence gets 1/10 of the slashed amount
 WHISTLEBLOWER_DEN = 10
+
+# Smart contracts (see nyx/vm.py). A contract tx's fee buys gas at 100 gas per NYX.
+# Without these caps a rich attacker could pay for a huge loop and make every node spend
+# seconds validating one block; with them, contract work per block is bounded (~50 ms).
+MAX_TX_GAS = 50_000        # at most 500 NYX of fee is usable as gas by one transaction
+BLOCK_GAS_LIMIT = 200_000  # sum of the gas budgets of all contract txs in one block
 
 # Blocks
 MAX_TXS_PER_BLOCK = 500

@@ -1,0 +1,43 @@
+NyxChain smart-contract demo -- 2026-12-04 05:48 UTC
+
+== 1. Start 4 validators; Alice = buyer, Bob = seller, Carol = arbiter 
+   node    height  final  tip          peers
+   node1        3      2  75f59ecf1d       3
+   node2        3      2  75f59ecf1d       3
+   node3        3      2  75f59ecf1d       3
+   node4        3      2  75f59ecf1d       3
+
+== 2. Alice deploys the escrow contract ==============================
+   receipt: block #4  status=ok  gas=312  fee=4 NYX  logs=[]
+   contract nyx254436ed2de7211f3ddff1224a97991dec110b4f
+   [PASS] contract deployed (constructor ran)
+   [PASS] constructor stored buyer, seller and arbiter
+   [PASS] deploy paid only for the gas it used  (312 gas -> 4 NYX of a 10 NYX budget)
+
+== 3. Alice deposits 500 NYX into the escrow =========================
+   receipt: block #5  status=ok  gas=81  fee=1 NYX  logs=['funded']
+   [PASS] contract now holds the 500 NYX
+
+== 4. Bob (seller) tries to release the money to himself =============
+   receipt: block #6  status=reverted  gas=500  fee=5 NYX  require failed: only the buyer or arbiter can release
+   [PASS] contract refused: only the buyer or arbiter may release
+   [PASS] escrow untouched by the failed call
+   [PASS] Bob still paid the gas for his failed call  (fee 5 NYX)
+
+== 5. Carol (arbiter) releases the payment to Bob ====================
+   receipt: block #7  status=ok  gas=105  fee=2 NYX  logs=['released']
+   [PASS] Bob received 500 NYX from the contract  (1000 -> 1495)
+   [PASS] escrow closed (state 2 = released, balance 0)
+
+== 6. Every node executed the contract identically ===================
+   [PASS] all 4 nodes hold the same contract storage and balance  (storage 2)
+   [PASS] blocks holding the contract calls are finalized on every node  (finalized #13 identical on all nodes)
+   node    height  final  tip          peers
+   node1       14     13  3fe2786906       3
+   node2       14     13  3fe2786906       3
+   node3       14     13  3fe2786906       3
+   node4       14     13  3fe2786906       3
+   (screenshot saved: 06_contract_escrow.png)
+
+== Summary ===========================================================
+   11/11 checks passed

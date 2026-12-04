@@ -1,0 +1,47 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{nyx}{HTML}{5B4BD6}
+\definecolor{nyx2}{HTML}{0F9D8A}
+\definecolor{vmc}{HTML}{B4237A}
+\begin{document}
+\sffamily
+\begin{tikzpicture}[
+  box/.style={draw=nyx!75,fill=nyx!6,rounded corners=3pt,minimum height=12mm,text width=3.7cm,align=center,font=\small},
+  io/.style={draw=nyx2!85,fill=nyx2!8,rounded corners=3pt,minimum height=12mm,text width=3.7cm,align=center,font=\small},
+  vm/.style={draw=vmc!80,fill=vmc!7,rounded corners=3pt,minimum height=12mm,text width=3.7cm,align=center,font=\small},
+  wide/.style={draw=black!45,fill=black!4,rounded corners=3pt,minimum height=8mm,text width=17.2cm,align=center,font=\small},
+  arr/.style={-{Stealth[length=2.2mm]},draw=black!60,thick},
+  lab/.style={font=\scriptsize\itshape,text=black!65,fill=white,inner sep=1pt}]
+% columns at x = 0, 4.2, 8.4, 12.6
+\node[io]  (cli)  at (0,0)    {\textbf{User wallet (CLI)}\\sign transfers, stake,\\deploy \& call contracts};
+\node[io]  (api)  at (4.5,0)  {\textbf{HTTP API + dashboard}\\/tx, /contract, /receipt,\\/status, /blocks};
+\node[io]  (p2p)  at (9.0,0)  {\textbf{P2P gossip + sync}\\txs, blocks, votes,\\evidence over TCP};
+\node[io]  (peer) at (13.5,0) {\textbf{Other validator nodes}\\run identical software};
+\node[box] (node) at (6.75,-2.1) {\textbf{Node}\\propose, vote, detect\\equivocation, persist to disk};
+\node[box] (mem)  at (0,-4.2)  {\textbf{Mempool}\\txs, votes, evidence;\\gas-limited block packing};
+\node[box] (chain) at (6.75,-4.2) {\textbf{Chain}\\validate blocks, finality,\\fork choice, slashing};
+\node[box] (cons) at (13.5,-4.2) {\textbf{Consensus}\\slot clock, proposer lottery\\on stake $\times$ reputation};
+\node[box] (state) at (0,-6.5) {\textbf{State}\\balances, nonces, stake,\\reputation, 30\% cap};
+\node[vm]  (vm)   at (6.75,-6.5) {\textbf{NyxVM (smart contracts)}\\gas-metered execution of\\deploy / call transactions};
+\node[vm]  (stor) at (13.5,-6.5) {\textbf{Contract storage}\\code + key/value data\\per contract, on chain};
+\node[wide] (data) at (6.75,-8.4) {\textbf{Data formats:} blocks (header + Merkle root) \quad$\cdot$\quad txs: transfer, stake, unstake, deploy, call \quad$\cdot$\quad votes \quad$\cdot$\quad evidence};
+\node[wide] (crypto) at (6.75,-9.6) {\textbf{Cryptography:} Ed25519 signatures \quad$\cdot$\quad SHA-256 hashing and addresses \quad$\cdot$\quad Merkle trees};
+\draw[arr] (cli) -- node[lab,above]{HTTP} (api);
+\draw[arr] (api) -- (node);
+\draw[arr,<->] (p2p) -- (node);
+\draw[arr,<->] (peer) -- node[lab,above]{TCP} (p2p);
+\draw[arr] (node) -- (mem);
+\draw[arr] (node) -- (chain);
+\draw[arr] (chain) -- node[lab,above]{whose slot?} (cons);
+\draw[arr] (mem) -- node[lab,left]{pre-check} (state);
+\draw[arr] (chain) -- node[lab,right]{execute calls} (vm);
+\draw[arr] (chain.south west) -- node[lab,above,sloped]{apply txs, rewards} (state.north east);
+\draw[arr] (vm) -- node[lab,above]{balances} (state);
+\draw[arr] (vm) -- node[lab,above]{SLOAD / SSTORE} (stor);
+\draw[arr] (state.south) -- (state.south |- data.north);
+\draw[arr] (vm.south) -- (data.north);
+\draw[arr] (stor.south) -- (stor.south |- data.north);
+\draw[arr] (data) -- (crypto);
+\end{tikzpicture}
+\end{document}

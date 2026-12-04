@@ -42,10 +42,21 @@ def api(node: str, path: str, body=None, timeout: float = 5):
         raise SystemExit(f"error: cannot reach node at {node} ({e.reason})")
 
 
-def send_tx(node: str, kp: KeyPair, kind: str, to: str, amount: int, fee: int) -> str:
+def send_tx(node: str, kp: KeyPair, kind: str, to: str, amount: int, fee: int, data: dict = None) -> str:
     nonce = api(node, f"/account/{kp.address}")["next_nonce"]
-    tx = Transaction(kind, kp.public_hex, to, amount, fee, nonce).sign(kp)
+    tx = Transaction(kind, kp.public_hex, to, amount, fee, nonce, data=data or {}).sign(kp)
     return api(node, "/tx", tx.to_dict())["hash"]
+
+
+def parse_args_list(items) -> list:
+    """Contract arguments from the command line: numbers become integers, everything else a string."""
+    out = []
+    for x in items or []:
+        try:
+            out.append(int(x, 0))
+        except ValueError:
+            out.append(x)
+    return out
 
 
 # --- testnet generation ----------------------------------------------------------
@@ -129,6 +140,27 @@ def main(argv=None):
         if name == "send":
             s.add_argument("--to", required=True)
 
+    s = sub.add_parser("deploy", help="deploy a smart contract from a NyxVM assembly file")
+    s.add_argument("--key", required=True)
+    s.add_argument("--code", required=True, help="path to the contract source (.nyxasm)")
+    s.add_argument("--args", nargs="*", help="constructor arguments")
+    s.add_argument("--amount", type=int, default=0, help="coins to send to the new contract")
+    s.add_argument("--fee", type=int, default=10, help="max fee in NYX; buys 100 gas per NYX")
+
+    s = sub.add_parser("call", help="call a smart contract method")
+    s.add_argument("--key", required=True)
+    s.add_argument("--contract", required=True)
+    s.add_argument("--method", required=True)
+    s.add_argument("--args", nargs="*")
+    s.add_argument("--amount", type=int, default=0, help="coins to send with the call")
+    s.add_argument("--fee", type=int, default=5, help="max fee in NYX; buys 100 gas per NYX")
+
+    s = sub.add_parser("contract", help="show a contract's balance and storage")
+    s.add_argument("address")
+    s.add_argument("--code", action="store_true", help="also print the contract source")
+    s = sub.add_parser("receipt", help="show the outcome of a deploy or call")
+    s.add_argument("tx_hash")
+
     sub.add_parser("status")
     s = sub.add_parser("blocks")
     s.add_argument("--from", dest="start", type=int)
@@ -162,6 +194,26 @@ def main(argv=None):
         kind = "transfer" if a.cmd == "send" else a.cmd
         h = send_tx(a.node, kp, kind, getattr(a, "to", ""), a.amount, a.fee)
         print(f"submitted {kind} {a.amount} NYX  tx {h}")
+    elif a.cmd == "deploy":
+        kp = KeyPair.load(a.key)
+        with open(a.code) as f:
+            code = f.read()
+        nonce = api(a.node, f"/account/{kp.address}")["next_nonce"]
+        from .state import contract_address
+        h = send_tx(a.node, kp, "deploy", "", a.amount, a.fee, {"code": code, "args": parse_args_list(a.args)})
+        print(f"submitted deploy  tx {h}\ncontract address (once included): {contract_address(kp.address, nonce)}")
+    elif a.cmd == "call":
+        kp = KeyPair.load(a.key)
+        h = send_tx(a.node, kp, "call", a.contract, a.amount, a.fee,
+                    {"method": a.method, "args": parse_args_list(a.args)})
+        print(f"submitted call {a.method}()  tx {h}")
+    elif a.cmd == "contract":
+        c = api(a.node, f"/contract/{a.address}")
+        if not a.code:
+            c.pop("code", None)
+        print(json.dumps(c, indent=2))
+    elif a.cmd == "receipt":
+        print(json.dumps(api(a.node, f"/receipt/{a.tx_hash}"), indent=2))
     elif a.cmd == "status":
         print(json.dumps(api(a.node, "/status"), indent=2))
     elif a.cmd == "blocks":

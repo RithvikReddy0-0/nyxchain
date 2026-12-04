@@ -1,0 +1,127 @@
+; Escrow: the buyer locks coins in the contract; they go to the seller when the buyer
+; (or the arbiter) releases them, or back to the buyer if the arbiter refunds.
+; Deploy:  nyx deploy --key buyer.json --code contracts/escrow.nyxasm --args <seller> <arbiter>
+; Storage: buyer, seller, arbiter, amount, state (0 created, 1 funded, 2 released, 3 refunded)
+
+        METHOD
+        PUSH "init"
+        EQ
+        JUMPI init
+        METHOD
+        PUSH "deposit"
+        EQ
+        JUMPI deposit
+        METHOD
+        PUSH "release"
+        EQ
+        JUMPI release
+        METHOD
+        PUSH "refund"
+        EQ
+        JUMPI refund
+        METHOD
+        PUSH "status"
+        EQ
+        JUMPI status
+        REVERT "unknown method"
+
+init:                           ; constructor, runs once at deploy: init(seller, arbiter)
+        PUSH "buyer"
+        CALLER
+        SSTORE
+        PUSH "seller"
+        ARG 0
+        SSTORE
+        PUSH "arbiter"
+        ARG 1
+        SSTORE
+        PUSH "state"
+        PUSH 0
+        SSTORE
+        STOP
+
+deposit:                        ; buyer sends the agreed coins with this call
+        CALLER
+        PUSH "buyer"
+        SLOAD
+        EQ
+        REQUIRE "only the buyer can deposit"
+        PUSH "state"
+        SLOAD
+        PUSH 0
+        EQ
+        REQUIRE "already funded"
+        VALUE
+        PUSH 0
+        GT
+        REQUIRE "send coins with deposit"
+        PUSH "amount"
+        VALUE
+        SSTORE
+        PUSH "state"
+        PUSH 1
+        SSTORE
+        PUSH "funded"
+        LOG
+        STOP
+
+release:                        ; buyer or arbiter pays the seller
+        CALLER
+        PUSH "buyer"
+        SLOAD
+        EQ
+        CALLER
+        PUSH "arbiter"
+        SLOAD
+        EQ
+        OR
+        REQUIRE "only the buyer or arbiter can release"
+        PUSH "state"
+        SLOAD
+        PUSH 1
+        EQ
+        REQUIRE "escrow is not funded"
+        PUSH "seller"
+        SLOAD
+        PUSH "amount"
+        SLOAD
+        SEND
+        PUSH "state"
+        PUSH 2
+        SSTORE
+        PUSH "released"
+        LOG
+        STOP
+
+refund:                         ; arbiter or seller sends the coins back to the buyer
+        CALLER
+        PUSH "arbiter"
+        SLOAD
+        EQ
+        CALLER
+        PUSH "seller"
+        SLOAD
+        EQ
+        OR
+        REQUIRE "only the arbiter or seller can refund"
+        PUSH "state"
+        SLOAD
+        PUSH 1
+        EQ
+        REQUIRE "escrow is not funded"
+        PUSH "buyer"
+        SLOAD
+        PUSH "amount"
+        SLOAD
+        SEND
+        PUSH "state"
+        PUSH 3
+        SSTORE
+        PUSH "refunded"
+        LOG
+        STOP
+
+status:
+        PUSH "state"
+        SLOAD
+        RETURN

@@ -1,4 +1,4 @@
-"""Account state: balances, nonces, stakes, unbonding coins, reputation, votes and finality.
+"""Account state: balances, nonces, stakes, unbonding coins, reputation, votes, finality and contracts.
 
 Every value is either immutable or copied in copy(), so a block's post-state
 never shares mutable data with its parent's.
@@ -9,6 +9,7 @@ from .params import (
     MAX_BOOST,
     MAX_SHARE_DEN,
     MAX_SHARE_NUM,
+    MIN_FEE,
     MIN_STAKE,
     REP_DECAY_DEN,
     REP_DECAY_NUM,
@@ -21,7 +22,23 @@ from .params import (
     UNBOND_BLOCKS,
     VOTE_WINDOW,
 )
+from .crypto import ADDRESS_PREFIX, canonical, sha256_hex
 from .tx import InvalidTx, Transaction
+from . import vm
+
+_PROGRAMS = {}   # code hash -> assembled program (assembling is deterministic, so caching is safe)
+
+
+def program_for(code: str) -> list:
+    h = sha256_hex(code.encode())
+    if h not in _PROGRAMS:
+        _PROGRAMS[h] = vm.assemble(code)
+    return _PROGRAMS[h]
+
+
+def contract_address(creator: str, nonce: int) -> str:
+    """A contract's address follows from who deployed it and their nonce, like Ethereum's CREATE."""
+    return ADDRESS_PREFIX + sha256_hex(canonical(["contract", creator, nonce]))[:40]
 
 
 def rep_sample(rep: int, ok: bool) -> int:
@@ -101,6 +118,9 @@ class State:
         self.finalized_height = 0
         self.finalized_hash = ""
         self.burned = 0
+        self.contracts = {}        # address -> {"code": source, "creator": address, "height": deploy height}
+        self.storage = {}          # contract address -> {key: value}; replaced, never mutated in place
+        self.last_receipt = None   # outcome of the last contract tx (not part of state; read by the chain)
         self._vcache = None
 
     @classmethod
@@ -127,6 +147,8 @@ class State:
         s.finalized_height = self.finalized_height
         s.finalized_hash = self.finalized_hash
         s.burned = self.burned
+        s.contracts = dict(self.contracts)
+        s.storage = dict(self.storage)
         s._vcache = self._vcache       # immutable list; any change below resets it
         return s
 
@@ -183,6 +205,11 @@ class State:
         if tx.nonce != self.nonce(s):
             raise InvalidTx(f"bad nonce {tx.nonce}, expected {self.nonce(s)}")
 
+        if tx.kind in ("deploy", "call"):
+            fee = self._apply_contract_tx(tx, s, height)
+            self.nonces[s] = tx.nonce + 1
+            return fee
+
         if tx.kind == "unstake":
             if self.balance(s) < tx.fee:
                 raise InvalidTx("insufficient balance for fee")
@@ -221,6 +248,62 @@ class State:
 
         self.nonces[s] = tx.nonce + 1
         return tx.fee
+
+    def _apply_contract_tx(self, tx: Transaction, s: str, height: int) -> int:
+        """Run a deploy or call. A failed run still pays for its gas; everything else is undone."""
+        if self.balance(s) < tx.amount + tx.fee:
+            raise InvalidTx(f"insufficient balance: has {self.balance(s)}, needs {tx.amount + tx.fee}")
+        gas_limit = tx.fee * vm.GAS_PER_NYX
+        args = tx.data.get("args", [])
+        if tx.kind == "deploy":
+            code = tx.data["code"]
+            try:
+                prog = program_for(code)
+            except vm.BadCode as e:
+                raise InvalidTx(f"contract does not assemble: {e}")
+            addr = contract_address(s, tx.nonce)
+            if addr in self.contracts or self.balance(addr):
+                raise InvalidTx("contract address already in use")
+            base, method, storage = vm.deploy_gas(code), "init", {}
+        else:
+            addr = tx.to
+            if addr not in self.contracts:
+                raise InvalidTx("no contract at that address")
+            prog = program_for(self.contracts[addr]["code"])
+            base, method, storage = 0, tx.data["method"], self.storage.get(addr, {})
+        if base > gas_limit:
+            raise InvalidTx(f"fee too low: deploying this code needs at least {-(-base // vm.GAS_PER_NYX)} NYX")
+
+        ctx = vm.Context(addr, s, tx.amount, method, args, height,
+                         self.balance(addr) + tx.amount, storage)
+        receipt = {"tx": tx.hash, "kind": tx.kind, "contract": addr, "method": method}
+        try:
+            used = base + vm.run(prog, ctx, gas_limit - base)
+            receipt.update(status="ok", gas_used=used, logs=ctx.logs, ret=ctx.ret)
+        except vm.OutOfGas as e:
+            used = gas_limit
+            receipt.update(status="out_of_gas", gas_used=used, error=str(e))
+        except vm.VMError as e:
+            used = gas_limit   # a failed run forfeits its whole gas budget, so failing costs as much as trying
+            receipt.update(status="reverted", gas_used=used, error=str(e))
+
+        fee = max(MIN_FEE, -(-used // vm.GAS_PER_NYX))
+        self.balances[s] = self.balance(s) - fee
+        if receipt["status"] == "ok":
+            # Commit: value moves into the contract, the contract pays out, storage is replaced.
+            self.balances[s] -= tx.amount
+            self.balances[addr] = self.balance(addr) + tx.amount
+            for to, amt in ctx.sends:
+                self.balances[addr] -= amt
+                self.balances[to] = self.balance(to) + amt
+            if not self.balances[addr]:
+                del self.balances[addr]
+            self.storage[addr] = ctx.storage
+            if tx.kind == "deploy":
+                self.contracts[addr] = {"code": tx.data["code"], "creator": s, "height": height}
+        receipt["fee"] = fee
+        self.last_receipt = receipt
+        return fee
 
     # --- block-level rules -------------------------------------------------
     def release_unbonded(self, height: int) -> None:
@@ -318,4 +401,7 @@ class State:
             "finalized_height": self.finalized_height,
             "finalized_hash": self.finalized_hash,
             "burned": self.burned,
+            "contracts": {a: {"creator": c["creator"], "height": c["height"],
+                              "code_hash": sha256_hex(c["code"].encode())} for a, c in self.contracts.items()},
+            "storage": self.storage,
         }

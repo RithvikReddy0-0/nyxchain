@@ -1,0 +1,43 @@
+NyxChain injected attack: endless-loop contract (DoS) -- 2026-12-04 05:49 UTC
+
+== 1. Effect without protection: run spin() on a VM with gas metering switched off 
+   after 5.1 s: 18 million instructions executed, program still running
+   spin() has no exit, so it would run forever. Every node re-executes every block, so the first
+   block containing this call would freeze all validators at once: no blocks, no finality.
+   [PASS] without gas metering one call does not terminate (chain would halt)  (18M instructions in 5 s and counting)
+
+== 2. Same attack on the live network (gas metering + per-tx and per-block gas caps) 
+   attacker nyxd18de441d6e... deployed the loop contract nyxc2025c76ba1... in block #4
+   attacker sent 30 spin() calls, each paying the maximum 500 NYX fee (50,000 gas); Alice sent Bob 25 NYX at the same time
+   attack calls landed in blocks 5..12: per block [4, 4, 4, 4, 4, 4, 4, 2]
+   during the attack: height 4 -> 16, finalized 3 -> 15 in 12 s
+   [PASS] every attack call stopped with out_of_gas  (30/30)
+   [PASS] the block gas limit spread the attack over several blocks  (at most 4 calls (200,000 gas) per block)
+   [PASS] blocks kept coming during the attack  (12 blocks in 12 slots)
+   [PASS] finality kept advancing
+   [PASS] Alice's honest payment still went through  (Bob +25 NYX)
+   [PASS] the attacker paid for every unit of wasted work  (15,000 NYX of fees for 30 failed calls)
+   [PASS] all 4 nodes agree on the finalized chain after the attack  (block #15)
+   node    height  final  tip          peers
+   node1       16     15  b246c1103b       3
+   node2       16     15  b246c1103b       3
+   node3       16     15  b246c1103b       3
+   node4       16     15  b246c1103b       3
+   (screenshot saved: 07_contract_attack.png)
+
+== 3. Analysis and resolution ========================================
+   Effect without protection: total halt. One transaction freezes every validator, because
+     contract code runs inside block validation on every node.
+   Resolution implemented in NyxVM:
+     1. Gas metering: every instruction costs gas; a run that exceeds its budget is stopped
+        and rolled back, but its fee is kept, so the attacker pays for the work it caused.
+     2. Per-transaction cap: at most 50,000 gas per transaction, whatever the fee.
+     3. Per-block cap: at most 200,000 gas of contract work per block (about 50 ms),
+        so block validation always finishes well within the 1-second slot.
+     4. Failed runs forfeit their whole gas budget, so failing costs as much as trying.
+   Remaining risk: a rich attacker can still fill blocks and delay others' contract calls
+     (plain transfers are unaffected). Next step: a fee market that raises the gas price
+     as blocks fill up (as in Ethereum's EIP-1559).
+
+== Summary ===========================================================
+   8/8 checks passed

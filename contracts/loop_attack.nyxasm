@@ -1,0 +1,14 @@
+; ATTACK CONTRACT (deliberately malicious, used by scripts/contract_attack_demo.py).
+; spin() never terminates. On a VM without gas metering, every node that executes a block
+; containing a call to spin() would loop forever and the whole chain would halt.
+; NyxVM charges gas per instruction, so the call stops when its gas budget runs out.
+
+        METHOD
+        PUSH "init"
+        EQ
+        JUMPI done
+loop:
+        PUSH 1
+        JUMPI loop              ; jump back forever
+done:
+        STOP

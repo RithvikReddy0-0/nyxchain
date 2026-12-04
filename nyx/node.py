@@ -197,6 +197,10 @@ class Node:
             self.log("MISSED", f"slot {slot} skipped by {self.short(addr)} -> reputation {st.rep(addr) / 100:.0f}%")
         for who, cut, what in ev["slashed"]:
             self.log("SLASHED", f"{self.short(who)} lost {cut} NYX for {what}; removed from validator set")
+        for r in ev.get("receipts", []):
+            what = "deployed" if r["kind"] == "deploy" else f"{r['method']}()"
+            detail = f"ok, logs={r['logs']}" if r["status"] == "ok" else f"{r['status'].upper()}: {r['error']}"
+            self.log("CONTRACT", f"{self.short(r['contract'])} {what} gas={r['gas_used']} fee={r['fee']} {detail}")
         if ev["finalized"]:
             self.log("FINAL", f"block #{ev['finalized'][0]} finalized ({ev['finalized'][1][:10]})")
         self.mempool.prune(st, self.chain.height, VOTE_WINDOW)
@@ -324,8 +328,25 @@ class Node:
             "missed": ev.get("missed", []),
             "slashed": ev.get("slashed", []),
             "finalized": ev.get("finalized"),
+            "receipts": ev.get("receipts", []),
         }
         return d
+
+    def contract(self, addr: str):
+        st = self.chain.state
+        c = st.contracts.get(addr)
+        if not c:
+            return None
+        return {"address": addr, "creator": c["creator"], "deployed_at": c["height"],
+                "balance": st.balance(addr), "storage": st.storage.get(addr, {}), "code": c["code"]}
+
+    def receipt(self, tx_hash: str):
+        """Search the canonical chain, newest first, for a contract transaction's receipt."""
+        for b in reversed(self.chain.canonical_range(max(0, self.chain.height - 999), 1000)):
+            for r in (self.chain.events.get(b.hash) or {}).get("receipts", []):
+                if r["tx"] == tx_hash:
+                    return dict(r, block=b.height, finalized=b.height <= self.chain.finalized_height)
+        return None
 
     def route(self, method: str, target: str, body: bytes):
         url = urlsplit(target)
@@ -342,6 +363,17 @@ class Node:
             if not is_address(parts[1]):
                 return 400, {"error": "invalid address"}
             return 200, self.account(parts[1])
+        if method == "GET" and len(parts) == 2 and parts[0] == "contract":
+            c = self.contract(parts[1])
+            return (200, c) if c else (404, {"error": "no contract at that address"})
+        if method == "GET" and parts == ["contracts"]:
+            st = self.chain.state
+            return 200, [{"address": a, "creator": c["creator"], "deployed_at": c["height"],
+                          "balance": st.balance(a), "keys": len(st.storage.get(a, {}))}
+                         for a, c in sorted(st.contracts.items())]
+        if method == "GET" and len(parts) == 2 and parts[0] == "receipt":
+            r = self.receipt(parts[1])
+            return (200, r) if r else (404, {"error": "no receipt yet (pending, unknown, or not a contract tx)"})
         if method == "GET" and parts == ["blocks"]:
             start = int(q.get("from", [max(0, self.chain.height - 19)])[0])
             limit = min(200, int(q.get("limit", [20])[0]))

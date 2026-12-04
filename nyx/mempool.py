@@ -1,6 +1,7 @@
 """Pending transactions, finality votes and slashing evidence waiting to go into a block."""
 from collections import defaultdict
 
+from .params import BLOCK_GAS_LIMIT
 from .tx import InvalidTx, Transaction
 from .vote import InvalidVote, Vote, check_evidence, evidence_key
 
@@ -49,16 +50,19 @@ class Mempool:
         for t in self.txs.values():
             by_sender[t.sender_address].append(t)
         senders = sorted(by_sender, key=lambda s: (-max(t.fee for t in by_sender[s]), s))
-        st, chosen = state.copy(), []
+        st, chosen, gas = state.copy(), [], 0
         for s in senders:
             for t in sorted(by_sender[s], key=lambda t: t.nonce):
                 if len(chosen) >= limit:
                     return chosen
+                if gas + t.gas_budget > BLOCK_GAS_LIMIT:
+                    break   # this sender's later txs wait for the next block (nonce order)
                 try:
                     st.apply_tx(t, height)
                 except InvalidTx:
                     break
                 chosen.append(t)
+                gas += t.gas_budget
         return chosen
 
     # --- votes and evidence --------------------------------------------------

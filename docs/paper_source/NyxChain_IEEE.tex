@@ -54,11 +54,11 @@ bl.en.u4cse23222@bl.students.amrita.edu}
 \maketitle
 
 \begin{abstract}
-Proof-of-stake blockchains replace the computational lottery of proof of work with an economic one, but in doing so they allow influence over block production and finality to be acquired instantly by purchase, and they offer no protection against a single participant accumulating a decisive share of the vote. Reputation-based designs make influence slow to acquire, yet in existing formulations reputation accumulates without bound, so that trust earned early continues to count indefinitely and carries no economic penalty for misbehaviour. This study presents NyxChain, a Layer-1 blockchain implemented from first principles, comprising its own block and transaction formats, peer-to-peer network, mempool, wallet and live block explorer, in which these two shortcomings are addressed jointly. Validator weight is the product of stake and reputation, where reputation is defined as \emph{recent reliability}: an exponentially weighted moving average over on-chain-verifiable duties (timely finality votes and block proposals) with a half-life of approximately 50 blocks. Validators performing identical work therefore converge to identical reputation irrespective of when they joined, and a validator that ceases to participate loses its standing within a few dozen blocks. A voting-weight cap limits any single validator to 30\% of total weight, subject to a boost limit under which no other validator's share is ever more than doubled. Blocks become irreversible once votes representing two thirds of total weight are recorded on chain, and equivocation is punished by evidence-based slashing. On a four-validator network with one-second slots, the implementation passes 30 unit tests, a 20-check end-to-end scenario and a 9-check Byzantine scenario; it sustains 446--509 transfers per second, finalizes blocks a median of 1.0\,s after they appear, continues to finalize while a validator or an offline participant holding 18 times the stake of a regular validator is absent, and restores a crashed validator to synchronization 0.71\,s after restart. An independent code review identified one design flaw in an earlier formulation of the cap, which is described and corrected.
+Proof-of-stake blockchains replace the computational lottery of proof of work with an economic one, but in doing so they allow influence over block production and finality to be acquired instantly by purchase, and they offer no protection against a single participant accumulating a decisive share of the vote. Reputation-based designs make influence slow to acquire, yet in existing formulations reputation accumulates without bound. This study presents NyxChain, a Layer-1 blockchain implemented from first principles, comprising its own block and transaction formats, peer-to-peer network, mempool, wallet, live block explorer and a gas-metered smart-contract virtual machine (NyxVM). Validator weight is the product of stake and reputation, where reputation is defined as \emph{recent reliability}: an exponentially weighted moving average over on-chain-verifiable duties with a half-life of approximately 50 blocks. A voting-weight cap limits any single validator to 30\% of total weight, subject to a boost limit under which no other validator's share is ever more than doubled; blocks become irreversible once two thirds of weight has voted, and equivocation is punished by evidence-based slashing. Contracts are deployed and called through signed transactions, executed by every node inside block validation, and bounded by per-instruction gas with per-transaction and per-block limits. Two security attacks were deliberately injected and analysed: a validator signing two blocks for one slot, which was detected and slashed within one block, and an endless-loop contract, which would halt an unmetered chain but under NyxVM ran out of gas in all 30 attempts while blocks and finality continued uninterrupted. On a four-validator network with one-second slots, the implementation passes 39 unit tests and 48 end-to-end checks across four scenarios, sustains 448--498 transfers per second, finalizes blocks a median of 1.02\,s after they appear, and restores a crashed validator to synchronization 0.71\,s after restart.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Blockchain, proof of stake, reputation-based consensus, Byzantine fault tolerance, finality, slashing, Sybil resistance, peer-to-peer networks, distributed ledgers.
+Blockchain, proof of stake, reputation-based consensus, Byzantine fault tolerance, finality, slashing, smart contracts, gas metering, denial of service, peer-to-peer networks.
 \end{IEEEkeywords}
 
 %=====================================================================
@@ -95,19 +95,20 @@ The system was built against the targets in Table~\ref{tab:targets}, each chosen
 \toprule
 \textbf{Objective} & \textbf{Target} & \textbf{Achieved} & \textbf{Justification}\\
 \midrule
-Finality latency & Final within two slots of appearing & Median 1.0\,s, max 2.0\,s with 1\,s slots (met) & Users need to know when a payment can no longer be reversed.\\
-Throughput & $\geq$ 400 transfers/s on one machine & 446--509 transfers/s (met) & Demonstrates that validation, not the network, bounds the design.\\
-Crash tolerance & Finality continues with 1 of 4 validators offline & +18 finalized heights in 20 slots (met) & A single failed machine must not halt the ledger.\\
+Finality latency & Final within two slots of appearing & Median 1.02\,s, max 2.0\,s with 1\,s slots (met) & Users need to know when a payment can no longer be reversed.\\
+Throughput & $\geq$ 400 transfers/s on one machine & 448--498 transfers/s (met) & Demonstrates that validation, not the network, bounds the design.\\
+Crash tolerance & Finality continues with 1 of 4 validators offline & +15 finalized heights in 20 slots (met) & A single failed machine must not halt the ledger.\\
 Recovery & Restarted validator in sync within 5\,s & 0.71\,s (met) & Short outages should not require operator intervention.\\
 Accountability & Equivocation slashed within 2 blocks & Proof on chain in the next block (met) & Safety must rest on an economic penalty, not on goodwill.\\
 Instant influence & Newcomer weight $\leq$ 1/5 of a genesis validator with equal stake & Joins at 10\% vs 50\% reputation (met) & Voting power must not be purchasable at once.\\
-Fairness of reputation & Spread $\leq$ 5 points among validators doing equal work & 1.8 points (met) & Early arrival must not confer a lasting advantage.\\
+Fairness of reputation & Spread $\leq$ 5 points among validators doing equal work & 4.2 points (met) & Early arrival must not confer a lasting advantage.\\
 Concentration & Single validator $\leq$ 30\% of the vote & Met while it holds $<$ 65\% of raw weight; loosens above (partially met) & Below one third, no single validator can stall finality alone.\\
+Contract safety & A non-terminating contract cannot stall the chain & 30/30 attack calls stopped by gas; 12 blocks in 12 slots during the attack (met) & Every node executes every contract, so one bad contract must not freeze all of them.\\
 \bottomrule
 \end{tabularx}
 \end{table*}
 
-The contributions of the present work are as follows. (i) A complete, from-scratch Layer-1 implementation, including networking, persistence, wallet and explorer, in approximately 2{,}050 lines of protocol code with a single cryptographic dependency. (ii) A definition of reputation as recent reliability, under which reputation is a bounded, self-correcting score rather than an accumulating quantity. (iii) A voting-weight cap with an explicit boost limit, which bounds a dominant validator without transferring disproportionate power to small or unreliable validators. (iv) An evaluation in which every reported figure is produced by a script that exits with a failure status if its check is not met, with full logs retained.
+The contributions of the present work are as follows. (i) A complete, from-scratch Layer-1 implementation, including networking, persistence, wallet and explorer, in approximately 2{,}540 lines of protocol code with a single cryptographic dependency. (ii) A definition of reputation as recent reliability, under which reputation is a bounded, self-correcting score rather than an accumulating quantity. (iii) A voting-weight cap with an explicit boost limit, which bounds a dominant validator without transferring disproportionate power to small or unreliable validators. (iv) A deterministic, gas-metered smart-contract layer (NyxVM) with per-transaction and per-block gas limits, together with two deliberately injected attacks whose effects and resolutions are measured. (v) An evaluation in which every reported figure is produced by a script that exits with a failure status if its check is not met, with full logs retained.
 
 %=====================================================================
 \section{Material and Experimental Environment}
@@ -128,9 +129,11 @@ Each experiment generates a fresh network, consisting of key pairs, a genesis do
 \toprule
 \textbf{Experiment} & \textbf{Network} & \textbf{Purpose}\\
 \midrule
-Unit tests & In-process, simulated clock & Correctness of each rule in isolation (30 tests)\\
+Unit tests & In-process, simulated clock & Correctness of each rule in isolation (39 tests)\\
 End-to-end demo & 4 validator processes, 1\,s slots & Payments, staking, crash and restart, reputation, whale (20 checks)\\
-Attack demo & 4 validators, one Byzantine & Detection and slashing of equivocation (9 checks)\\
+Attack demo & 4 validators, one Byzantine & Injected attack 1: detection and slashing of equivocation (9 checks)\\
+Contract demo & 4 validators, 3 user accounts & Escrow contract: deploy, deposit, unauthorised release, arbiter release (11 checks)\\
+Contract attack & 4 validators, 1 attacker & Injected attack 2: endless-loop contract against gas metering (8 checks)\\
 Reputation simulation & 5 validators, 300 blocks, simulated clock & Long-run reputation dynamics; cap response curve\\
 Benchmark & 4 validators, 1\,s slots, 80 funded accounts & Throughput, finality latency, recovery time\\
 \bottomrule
@@ -141,14 +144,42 @@ Benchmark & 4 validators, 1\,s slots, 80 funded accounts & Throughput, finality 
 Two transaction loads are used in the benchmark. Load A consists of 1{,}000 signed transfers from 20 accounts (50 each); Load B consists of 4{,}000 transfers from 80 accounts. Transactions are signed in advance and submitted in batches spread evenly over the four nodes, so that propagation through the peer-to-peer layer is exercised. The end-to-end demonstration additionally issues ordinary transfers, a stake, a partial unstake, and a large stake by a participant that never operates a node.
 
 \subsection{Fault and Attack Scenarios}
-Four adverse conditions are exercised. \emph{Crash}: a validator process is terminated without warning and restarted later. \emph{Idle staker}: an account stakes but never runs a node, and therefore never votes or proposes. \emph{Whale}: an account stakes 9{,}000 tokens, eighteen times a regular validator's 500, and stays offline. \emph{Equivocation}: a validator, when selected, signs two different blocks for the same slot, sends each to a different half of the network, and votes for both.
+Five adverse conditions are exercised. \emph{Crash}: a validator process is terminated without warning and restarted later. \emph{Idle staker}: an account stakes but never runs a node, and therefore never votes or proposes. \emph{Whale}: an account stakes 9{,}000 tokens, eighteen times a regular validator's 500, and stays offline. \emph{Equivocation} (injected attack 1): a validator, when selected, signs two different blocks for the same slot, sends one to a single peer and the other to the rest of the network, and votes for both. \emph{Contract denial of service} (injected attack 2): an attacker deploys a contract whose method never terminates and submits 30 calls to it, each paying the largest fee allowed, while an honest user sends an ordinary payment.
 
 \subsection{Measurement Procedure}
 Every scenario is driven by a script that queries the nodes' APIs and evaluates explicit pass/fail checks; the script exits with a non-zero status if any check fails, so the scenarios also serve as integration tests. Finality latency is measured by polling one node every 50\,ms and recording, for each height, the first observation of the block and the first observation of its finality. Node logs, terminal outputs, dashboard screenshots and raw measurement data are retained for every run.
 
 %=====================================================================
 \section{Literature Survey, Comparison with Baseline Architectures and State-of-the-Art}
-Consensus for open ledgers has developed along three largely separate lines: Nakamoto-style chains secured by work, stake-based protocols with formal guarantees, and Byzantine-fault-tolerant voting protocols that provide deterministic finality. Reputation-based designs form a smaller fourth line.
+Consensus for open ledgers has developed along three largely separate lines: Nakamoto-style chains secured by work, stake-based protocols with formal guarantees, and Byzantine-fault-tolerant voting protocols that provide deterministic finality. Reputation-based designs form a smaller fourth line, and smart-contract platforms add a fifth concern: how arbitrary user code can be executed safely by every node. Table~\ref{tab:lit} summarizes each surveyed work with its venue and year, the methodology it adopts, the blockchain tools and techniques it uses, and its limitations; the subsections below discuss them by theme.
+
+\begin{table*}[t]
+\centering
+\caption{Literature Survey: Venue, Methodology, Tools and Techniques, and Limitations of Each Surveyed Work}
+\label{tab:lit}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}L{0.5cm} L{3.4cm} L{3.9cm} L{3.6cm} Y@{}}
+\toprule
+\textbf{Ref} & \textbf{Paper (venue, year)} & \textbf{Methodology adopted} & \textbf{Blockchain tools and techniques} & \textbf{Limitations}\\
+\midrule
+\cite{nakamoto2008} & Bitcoin: a peer-to-peer electronic cash system (white paper, 2008) & Longest-chain consensus secured by computational work; block rewards as incentive & Proof of work (SHA-256 puzzle), UTXO transactions, Merkle trees, P2P gossip & Probabilistic finality only; energy cost grows with security; low throughput\\
+\cite{garay2015} & The Bitcoin backbone protocol (EUROCRYPT, 2015) & Formal model of Nakamoto consensus; proofs of common prefix and chain quality & Proof of work, longest-chain rule, synchronous network model & Assumes an honest majority of hash power; no deterministic finality\\
+\cite{eyal2014} & Majority is not enough: Bitcoin mining is vulnerable (FC, 2014) & Markov-chain analysis of a block-withholding (selfish-mining) strategy & Mining pools, fork races, revenue modelling & Exposes the incentive flaw; proposed fix only raises the attack threshold\\
+\cite{kiayias2017} & Ouroboros: a provably secure proof-of-stake blockchain (CRYPTO, 2017) & Stake-weighted slot leaders per epoch, chosen by secure coin tossing; security proofs & Proof of stake, epochs and slots, multiparty coin tossing & Influence equals stake and is bought instantly; probabilistic finality\\
+\cite{david2018} & Ouroboros Praos (EUROCRYPT, 2018) & Proof of stake secure against adaptive corruption under semi-synchrony & Private leader election by VRF, forward-secure signatures & No bound on one stakeholder's share; reliability does not affect weight\\
+\cite{gilad2017} & Algorand: scaling Byzantine agreements for cryptocurrencies (SOSP, 2017) & Cryptographic sortition selects committees that run Byzantine agreement per block & VRF sortition, BA$\star$ voting, gossip network & Assumes more than 2/3 honest stake; weight is pure stake\\
+\cite{buterin2017} & Casper the friendly finality gadget (arXiv, 2017) & Finality overlay: validators justify then finalize checkpoints by supermajority votes & Stake-weighted votes, 2/3 supermajority links, slashing conditions & Two voting rounds; validator weight taken as given; no share cap\\
+\cite{yin2019} & HotStuff: BFT consensus with linearity and responsiveness (PODC, 2019) & Leader-based three-phase chained voting with linear view change & Quorum certificates, threshold signatures, pipelining & Permissioned, fixed replica set with equal weights\\
+\cite{yu2019} & RepuCoin: your reputation is your power (IEEE Trans. Computers, 2019) & Voting power equals reputation integrated over mining history & Proof of work plus reputation-weighted key-block voting & Reputation only accumulates; still proof of work; no stake at risk\\
+\cite{aluko2021} & Proof-of-reputation (arXiv, 2021) & Consensus group chosen from the highest-reputation nodes & Reputation ranking and group selection & No formal finality rule and no economic penalty; reputation accumulates\\
+\cite{castro1999} & Practical Byzantine fault tolerance (OSDI, 1999) & Three-phase replication tolerating $f < n/3$ faulty replicas & Authenticated messages, view change, state-machine replication & Quadratic messages; known, fixed replica set\\
+\cite{sompolinsky2015} & Secure high-rate transaction processing in Bitcoin (FC, 2015) & Heaviest-subtree (GHOST) fork choice instead of the longest chain & Proof of work, GHOST fork choice & Finality remains probabilistic\\
+\cite{wood2014} & Ethereum: a secure decentralised generalised transaction ledger (Yellow Paper, 2014) & Formal specification of a general-purpose transaction-based state machine & EVM bytecode, per-opcode gas metering, account state, Merkle-Patricia trie & Complex VM; underpriced opcodes have enabled denial-of-service attacks\\
+\cite{luu2016} & Making smart contracts smarter (ACM CCS, 2016) & Symbolic execution of contract bytecode to find vulnerabilities & EVM bytecode analysis (Oyente) & Detects bugs after deployment; false positives; no protocol-level defence\\
+\cite{atzei2017} & A survey of attacks on Ethereum smart contracts (POST, 2017) & Taxonomy of contract vulnerabilities with concrete attacks & Solidity and EVM case studies (reentrancy, gas-related denial of service) & Survey only; no runtime mechanism proposed\\
+\bottomrule
+\end{tabularx}
+\end{table*}
 
 \subsection{Agreement Foundations}
 Lamport, Shostak and Pease established that agreement in the presence of arbitrarily faulty participants requires more than two thirds of participants to be honest \cite{lamport1982}. PBFT made Byzantine replication practical for a fixed, known set of replicas under partial synchrony \cite{castro1999}, while Raft provided an understandable crash-fault-tolerant alternative based on leader election with randomized timeouts \cite{ongaro2014}. The two-thirds bound underlies every finality threshold that followed, including the one adopted here.
@@ -164,6 +195,9 @@ Casper FFG overlays a block-proposal mechanism with checkpoint votes and slashin
 
 \subsection{Reputation-Based Consensus}
 RepuCoin defines a miner's voting power by reputation integrated over the history of the chain, so that an attacker renting a temporary majority of hash power cannot control voting \cite{yu2019}; it remains built on proof of work. Proof-of-Reputation selects the consensus group from the highest-reputation nodes \cite{aluko2021} but has no stake at risk and no formal finality rule. In both, reputation increases by accumulation.
+
+\subsection{Smart Contracts and Safe Execution}
+Ethereum generalized the ledger into a transaction-based state machine whose accounts may hold code; every node executes that code, and each instruction consumes gas paid for by the sender, which bounds the work a transaction can impose \cite{wood2014}. Luu et al.\ applied symbolic execution to deployed contracts and found widespread vulnerabilities \cite{luu2016}, and Atzei et al.\ catalogued the attacks that exploit them, including denial of service through gas exhaustion and unbounded operations \cite{atzei2017}. The lesson adopted here is that contract safety must be enforced by the protocol, not left to contract authors: an execution that cannot be bounded is a denial-of-service vector against every node at once.
 
 \subsection{Comparison with Baseline Architectures}
 Table~\ref{tab:compare} consolidates the characteristics of the principal baselines.
@@ -206,42 +240,17 @@ Open protocols place no limit on the share of the vote held by a single particip
 \section{Methodology Architecture}
 
 \subsection{System Overview}
-Every node runs the same software; a validator node additionally holds a signing key and produces blocks and votes. Fig.~\ref{fig:arch} shows the layers of a node.
+Every node runs the same software; a validator node additionally holds a signing key and produces blocks and votes. Fig.~\ref{fig:arch} shows the components of a node and Fig.~\ref{fig:flow} the flow of communication among the entities of the system, from a user's wallet through the network to the contract layer and back.
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\begin{tikzpicture}[
-  box/.style={draw=nyx!70,fill=nyx!6,rounded corners=2pt,minimum height=6.5mm,text width=2.3cm,align=center,font=\scriptsize},
-  io/.style={draw=nyx2!80,fill=nyx2!8,rounded corners=2pt,minimum height=6.5mm,text width=2.3cm,align=center,font=\scriptsize},
-  arr/.style={-{Stealth[length=1.6mm]},draw=black!55}]
-\node[io] (api) {HTTP API + dashboard};
-\node[io,left=0.25cm of api] (cli) {Wallet CLI};
-\node[io,right=0.25cm of api] (p2p) {P2P gossip + sync};
-\node[box,below=0.5cm of api] (node) {Node: propose, vote, detect equivocation};
-\node[box,below left=0.5cm and -0.6cm of node] (mem) {Mempool: txs, votes, evidence};
-\node[box,below right=0.5cm and -0.6cm of node] (chain) {Chain: validate, finality, fork choice};
-\node[box,below=0.5cm of mem] (state) {State: balances, stake, reputation, cap};
-\node[box,below=0.5cm of chain] (cons) {Slot clock + proposer lottery};
-\node[box,below=0.5cm of $(state)!0.5!(cons)$] (data) {Block, transaction, vote, evidence};
-\node[box,below=0.4cm of data] (crypto) {Ed25519, SHA-256, Merkle trees};
-\draw[arr] (cli) -- (api);
-\draw[arr] (api) -- (node);
-\draw[arr] (p2p) |- (node);
-\draw[arr] (node) -- (mem);
-\draw[arr] (node) -- (chain);
-\draw[arr] (chain) -- (cons);
-\draw[arr] (chain) -- (state);
-\draw[arr] (mem) -- (state);
-\draw[arr] (state) -- (data);
-\draw[arr] (cons) -- (data);
-\draw[arr] (data) -- (crypto);
-\end{tikzpicture}
-\caption{Layers of a NyxChain node. Teal components face the outside world; purple components form the protocol core.}
+\includegraphics[width=0.86\textwidth]{fig/arch.pdf}
+\caption{System architecture of a NyxChain node. Teal components face users and other nodes; purple components form the consensus core; magenta components form the smart-contract layer. Every node runs the same software, so every node executes every block and every contract call.}
 \label{fig:arch}
-\end{figure}
+\end{figure*}
 
 \subsection{Data Structures}
-A \emph{transaction} carries its kind (transfer, stake or unstake), the sender's public key, recipient, amount, fee, a per-account nonce and an Ed25519 signature. The sender's address is derived from its public key, so a transaction cannot claim another account, and the nonce must equal the number of transactions previously sent, which makes every transaction single-use. A \emph{block} header holds the height, the parent hash, the slot, a timestamp, the proposer's public key and a body root: a Merkle root over the Merkle roots of the block's transactions, finality votes and slashing evidence. The proposer signs the header, so a single signature commits to the entire block. A \emph{vote} is a signed statement that a validator accepts a given block at a given height. \emph{Evidence} is a pair of signed messages from one validator that cannot both be honest: two votes at one height for different blocks, or two block headers for one slot.
+A \emph{transaction} carries its kind (transfer, stake, unstake, deploy or call), the sender's public key, recipient, amount, fee, a per-account nonce, a data field for contract transactions (contract source, or method name and arguments) and an Ed25519 signature. The sender's address is derived from its public key, so a transaction cannot claim another account, and the nonce must equal the number of transactions previously sent, which makes every transaction single-use. A \emph{block} header holds the height, the parent hash, the slot, a timestamp, the proposer's public key and a body root: a Merkle root over the Merkle roots of the block's transactions, finality votes and slashing evidence. The proposer signs the header, so a single signature commits to the entire block. A \emph{vote} is a signed statement that a validator accepts a given block at a given height. \emph{Evidence} is a pair of signed messages from one validator that cannot both be honest: two votes at one height for different blocks, or two block headers for one slot.
 
 \subsection{Block Lifecycle}
 Fig.~\ref{fig:lifecycle} shows the path of a block from proposal to finality.
@@ -254,7 +263,7 @@ Fig.~\ref{fig:lifecycle} shows the path of a block from proposal to finality.
 \node[st] (a) {\textbf{1. Select}\\lottery on (parent hash, slot) picks one proposer};
 \node[st,right=0.42cm of a] (b) {\textbf{2. Propose}\\pack txs, votes, evidence; sign header};
 \node[st,right=0.42cm of b] (c) {\textbf{3. Gossip}\\block relayed to all peers over TCP};
-\node[st,right=0.42cm of c] (d) {\textbf{4. Validate}\\proposer, signatures, body root, every tx};
+\node[st,right=0.42cm of c] (d) {\textbf{4. Validate \& execute}\\proposer, signatures, body root; every tx and contract call (gas-metered)};
 \node[st,right=0.42cm of d] (e) {\textbf{5. Apply duties}\\missed slots, slashing, vote deadlines};
 \node[st,right=0.42cm of e] (f) {\textbf{6. Vote \& finalize}\\$\geq$ 2/3 of weight $\Rightarrow$ irreversible};
 \draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d); \draw[arr] (d) -- (e); \draw[arr] (e) -- (f);
@@ -327,6 +336,43 @@ $B$ and its ancestors become final, and a node refuses any block that does not d
 \subsection{Accountability: Slashing and Unbonding}\label{sec:slash}
 A node receiving two conflicting signed messages from one validator constructs evidence and gossips it; the next proposer includes it. The offender loses half of its stake and of any coins it is unbonding, of which 10\% is paid to the including proposer and 90\% is destroyed; its reputation is set to zero and it may never stake again. Unstaked coins remain locked, and slashable, for ten blocks, so a validator cannot misbehave and withdraw before evidence is recorded.
 
+\subsection{Smart Contract Layer (NyxVM)}\label{sec:vm}
+Contracts are written in a compact assembly language and executed by NyxVM, a deterministic stack machine built into every node. A \texttt{deploy} transaction carries the contract source; the source is assembled and validated, the contract receives the address
+\begin{equation}
+a_c = \texttt{nyx} \,\|\, \mathrm{SHA256}\big(\texttt{contract}, a_{\mathrm{creator}}, n\big)_{[0:40]},
+\end{equation}
+where $n$ is the creator's nonce, and its constructor \texttt{init} runs once; calling \texttt{init} again is rejected, so no one can re-initialize a contract and seize it. A \texttt{call} transaction names the contract, a method and arguments, and may send coins with the call. Contract code and per-contract key/value storage are part of chain state, and every node executes every call inside block validation, so all nodes reach identical storage. Table~\ref{tab:isa} lists the instruction groups.
+
+\begin{table}[t]
+\centering
+\caption{NyxVM Instruction Set and Gas Costs}
+\label{tab:isa}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L{1.55cm} Y L{0.8cm}@{}}
+\toprule
+\textbf{Group} & \textbf{Instructions} & \textbf{Gas}\\
+\midrule
+Stack & \texttt{PUSH POP DUP SWAP OVER} & 1\\
+Arithmetic, logic & \texttt{ADD SUB MUL DIV MOD EQ LT GT NOT AND OR} & 1\\
+Control & \texttt{JUMP JUMPI REQUIRE REVERT RETURN STOP} & 1\\
+Context & \texttt{METHOD ARG NARGS CALLER VALUE SELF HEIGHT BALANCE} & 1\\
+Storage & \texttt{SLOAD} / \texttt{SSTORE} & 5 / 20\\
+Effects & \texttt{SEND} (pay out) / \texttt{LOG} & 25 / 5\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The fee of a contract transaction buys gas at 100 units per token. If an execution using $g$ gas succeeds, its changes are committed and the sender pays $\max(1, \lceil g/100\rceil)$; if it reverts, fails a \texttt{REQUIRE}, divides by zero or exhausts its budget, every change (storage, payments and the value sent) is rolled back, but the whole fee is forfeited, so failing costs as much as trying. A single transaction may use at most 50{,}000 gas and a block at most 200{,}000, so the contract work in a block is bounded at roughly 50\,ms on the test host, well inside a one-second slot. Values are integers below $2^{127}$ or short strings, the stack holds at most 256 entries and a contract at most 1{,}024 storage keys, so neither memory nor state can be exhausted by one contract.
+
+The example contract is an escrow: the deployer becomes the buyer and names a seller and an arbiter; \texttt{deposit} locks the buyer's coins in the contract; \texttt{release}, callable only by the buyer or the arbiter, pays the seller; \texttt{refund}, callable only by the arbiter or the seller, returns the coins to the buyer. Every method checks the caller with \texttt{REQUIRE} before any state changes.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig/flow.pdf}
+\caption{Flow of communication among the entities of NyxChain for one smart-contract call, from the user's wallet through the node, the peer-to-peer network, the proposer and every validator to NyxVM and contract storage, until finality and the user's read-back of the receipt.}
+\label{fig:flow}
+\end{figure*}
+
 \subsection{Networking and Persistence}
 A node dials every peer it knows and accepts inbound connections. The \texttt{hello} message carries the node's height, finalized height and known peers, so a node configured with one seed discovers the rest. A node that is behind requests blocks from its finalized height onward. Peer discovery follows the contact-learning principle of Kademlia \cite{maymounkov2002}, in simplified form. Dead peers are redialled every two seconds, and every accepted block is appended to disk, so a restarted node reloads its history and synchronizes only the remainder.
 
@@ -363,11 +409,11 @@ Each property in Table~\ref{tab:targets} is expressed as an executable check fix
 All runs used the configurations of Table~\ref{tab:configs} on a single two-core host with Python~3.13. The unit tests were executed 20 times consecutively without failure. Each end-to-end and attack scenario was run on a freshly generated network, and the outputs, node logs and dashboard screenshots reported below are those of the recorded runs.
 
 \subsection{Correctness}
-Table~\ref{tab:unit} summarizes the 30 unit tests, all of which pass. In addition, the cap was evaluated on 100{,}000 random weight lists of one to twelve validators: in every case no weight was increased, order was preserved, every weight remained positive, no share was more than doubled, and, with five or more validators, a single dominant validator owning less than 64\% of raw weight was held to 30\%.
+Table~\ref{tab:unit} summarizes the 39 unit tests, all of which pass. In addition, the cap was evaluated on 100{,}000 random weight lists of one to twelve validators: in every case no weight was increased, order was preserved, every weight remained positive, no share was more than doubled, and, with five or more validators, a single dominant validator owning less than 64\% of raw weight was held to 30\%.
 
 \begin{table}[t]
 \centering
-\caption{Unit Test Coverage (30/30 Passed)}
+\caption{Unit Test Coverage (39/39 Passed)}
 \label{tab:unit}
 \footnotesize
 \begin{tabularx}{\columnwidth}{@{}L{1.7cm} Y@{}}
@@ -382,6 +428,7 @@ Cap & Whale held to 30\%; several whales; no cap with 3 validators; small or cra
 Finality & One third does not finalize, two thirds does; forged, outsider and duplicate votes rejected; conflicting branch refused\\
 Slashing & Double vote and double block slashed; no double slashing; forged evidence rejected\\
 Fork choice & Longer branch preferred; more-finalized branch beats longer branch\\
+Contracts & Escrow flow and access control; reverted call undoes value transfer; bad code, re-initialization and calls to non-contracts rejected; endless loop runs out of gas; identical state on two nodes; per-transaction and per-block gas caps\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -403,23 +450,23 @@ Start & Peers discovered from one seed & 3/3 per node\\
 Wallet & Nodes agree on balances & 949 on all 4\\
  & New staker joins low & 10\% vs 50\%\\
  & Unstaked coins locked & 100 unbonding\\
-Crash & Chain grows without node3 & +18 in 20 slots\\
- & Finality continues & 16 $\to$ 34\\
- & node3 reputation falls & 60\% $\to$ 43\%\\
-Restart & Catches up from disk & all at 38\\
-Reputation & Equal work, equal score & 75, 73, 75\%\\
+Crash & Chain grows without node3 & +15 in 20 slots\\
+ & Finality continues & 16 $\to$ 31\\
+ & node3 reputation falls & 63\% $\to$ 38\%\\
+Restart & Catches up from disk & all at 35\\
+Reputation & Equal work, equal score & 71, 75, 72\%\\
  & Idle staker fades & 10\% $\to$ 7\%\\
-Whale & Share capped & 40\% $\to$ 29.99\%\\
- & Finality continues & 39 $\to$ 46\\
+Whale & Share capped & 41\% $\to$ 29.97\%\\
+ & Finality continues & 36 $\to$ 45\\
 End & Unbonded coins released & 948 $\to$ 1048\\
- & Identical finalized block & \#47 on all 4\\
+ & Identical finalized block & \#45 on all 4\\
  & Honest blocks rejected & 0\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \subsection{Crash Fault Tolerance}
-When a validator was terminated, the remaining three continued to produce and finalize blocks; the absent validator's reputation fell with every missed duty, reducing its selection probability, and after restart it reloaded its blocks from disk and synchronized the remainder (Fig.~\ref{fig:recovery}). In the benchmark run, 13 blocks were produced during a 15\,s outage, the crashed validator's reputation fell from 62\% to 48\%, and it was back within one block of the network 0.71\,s after restart.
+When a validator was terminated, the remaining three continued to produce and finalize blocks; the absent validator's reputation fell with every missed duty, reducing its selection probability, and after restart it reloaded its blocks from disk and synchronized the remainder (Fig.~\ref{fig:recovery}). In the benchmark run, 12 blocks were produced during a 15\,s outage, the crashed validator's reputation fell from 65\% to 48\%, and it was back within one block of the network 0.71\,s after restart.
 
 \begin{figure}[t]
 \centering
@@ -429,7 +476,7 @@ When a validator was terminated, the remaining three continued to produce and fi
 \end{figure}
 
 \subsection{Reputation Dynamics}
-Fig.~\ref{fig:rep} shows a deterministic 300-block simulation executed through the same chain code. The newcomer, starting at 10\%, came within 3 points of the founder by block 160 and ended at 99.8\% against the founder's 100\%. The quitter, at 96.6\% when it stopped, fell below 50\% within 16 blocks and below 10\% within 98 blocks. The crashed validator dropped to 27\% during its outage and ended at 96.5\%. The validator missing about three duties in ten settled at 56\%, lower than its attendance rate because each missed slot counts five times. In the live scenario, the three running validators finished within 1.8 points of one another, while the idle staker fell from 10\% to 7\%.
+Fig.~\ref{fig:rep} shows a deterministic 300-block simulation executed through the same chain code. The newcomer, starting at 10\%, came within 3 points of the founder by block 160 and ended at 99.8\% against the founder's 100\%. The quitter, at 96.6\% when it stopped, fell below 50\% within 16 blocks and below 10\% within 98 blocks. The crashed validator dropped to 27\% during its outage and ended at 96.5\%. The validator missing about three duties in ten settled at 56\%, lower than its attendance rate because each missed slot counts five times. In the live scenario, the three running validators finished within 4.2 points of one another (71\%, 75\% and 72\%; differences come from which validator happened to be selected to propose), while the idle staker fell from 10\% to 7\%.
 
 \begin{figure}[t]
 \centering
@@ -439,7 +486,7 @@ Fig.~\ref{fig:rep} shows a deterministic 300-block simulation executed through t
 \end{figure}
 
 \subsection{Voting-Weight Cap}
-In the whale stage, an account staking 9{,}000 tokens at 10\% reputation held 40\% of raw weight; the cap reduced it to 29.99\%. Together with the idle staker, the offline weight would have been 40\% without the cap, above the one-third threshold at which finality stalls, and was 31\% with it; finality advanced from height 39 to 46 during the stage (Fig.~\ref{fig:whale}). Fig.~\ref{fig:cap} shows the cap's response as a validator's raw share grows: its voting share is held at 30\% until it owns about 65\% of raw weight, after which the boost limit (\ref{eq:boost}) loosens the cap.
+In the whale stage, an account staking 9{,}000 tokens at 10\% reputation held 41\% of raw weight; the cap reduced it to 29.97\%. Together with the idle staker, the offline weight would have been 41\% without the cap, above the one-third threshold at which finality stalls, and was 31\% with it; finality advanced from height 36 to 45 during the stage (Fig.~\ref{fig:whale}). Fig.~\ref{fig:cap} shows the cap's response as a validator's raw share grows: its voting share is held at 30\% until it owns about 65\% of raw weight, after which the boost limit (\ref{eq:boost}) loosens the cap.
 
 \begin{figure}[t]
 \centering
@@ -452,15 +499,67 @@ In the whale stage, an account staking 9{,}000 tokens at 10\% reputation held 40
 \centering
 \includegraphics[width=0.49\textwidth]{fig/04_whale_capped.png}\hfill
 \includegraphics[width=0.49\textwidth]{fig/05_byzantine_slashed.png}
-\caption{Live dashboard. Left: the offline whale (9{,}000 stake, 8\% reputation) is marked \emph{capped} at a 30.0\% share while every block is finalized one block behind the tip. Right: after the equivocation attack, the event feed shows the offence caught and slashed, the offender holds 250 stake with no voting share, and 225 tokens are burned.}
+\caption{Live dashboard. Left: the offline whale (9{,}000 stake, 7\% reputation) is marked \emph{capped} at a 30.0\% share while every block is finalized one block behind the tip. Right: after the equivocation attack, the event feed shows the offence caught and slashed, the offender holds 250 stake with no voting share, and 225 tokens are burned.}
 \label{fig:whale}
 \end{figure*}
 
-\subsection{Byzantine Behaviour}
-In the attack scenario the Byzantine validator, selected for slot 7, signed two blocks and sent each to a different half of the network while voting for both. All three honest nodes detected both forms of equivocation within one second, and the next honest block (height 8) carried the proof. The offender's stake fell from 500 to 250, 225 tokens were destroyed and 25 paid to the reporting proposer, and it was removed from the validator set. The remaining validators continued to finalize (height 11 to 21), and all four nodes, including the offender, held the identical block at height 21, so no conflicting block was ever finalized.
+\subsection{Smart Contract Execution}
+Table~\ref{tab:contract} reports the escrow scenario on the live four-validator network; all 11 checks passed. The deployment cost 312 gas (4 tokens of a 10-token budget), the deposit 81 gas and the arbiter's release 105 gas. The seller's attempt to release the funds to itself was rejected by the contract's \texttt{REQUIRE}, left the escrow untouched, and still cost the seller its 5-token gas budget. After the arbiter's release, all four nodes held identical contract storage and balances, and the blocks containing the calls were finalized on every node (Fig.~\ref{fig:attacks}, left).
+
+\begin{table}[t]
+\centering
+\caption{Escrow Contract on the Live Network (11/11 Checks Passed)}
+\label{tab:contract}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L{1.55cm} Y L{1.9cm}@{}}
+\toprule
+\textbf{Step} & \textbf{Outcome} & \textbf{Gas / fee}\\
+\midrule
+Deploy & Constructor stores buyer, seller, arbiter & 312 / 4 NYX\\
+Deposit & Contract holds 500 NYX; state funded & 81 / 1 NYX\\
+Seller releases & Reverted: only buyer or arbiter; escrow unchanged & 500 / 5 NYX\\
+Arbiter releases & Seller receives 500 NYX; state released & 105 / 2 NYX\\
+Agreement & Identical storage and balance on all 4 nodes; finalized & ---\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Security Attack Injection and Analysis}\label{sec:attacks}
+Two attacks were deliberately injected into the running system. For each, Table~\ref{tab:attacks} gives the attack, its effect, how the system responded, and the plan for the residual risk.
+
+\subsubsection{Attack 1 --- Equivocation by a validator}
+The Byzantine validator, selected for slot 7, signed two blocks, sent one to a single peer and the other to the rest of the network, and voted for both. \emph{Effect without protection:} two conflicting histories, each signed by a legitimate proposer, which could split the network or let the attacker finalize contradictory payments. \emph{Response:} all three honest nodes detected both forms of equivocation within one second, and the next honest block (height 8) carried the proof. The offender's stake fell from 500 to 250, 225 tokens were destroyed and 25 paid to the reporting proposer, and it was removed from the validator set. The remaining validators continued to finalize (height 11 to 21), and all four nodes, including the offender, held the identical block at height 21, so no conflicting block was ever finalized (Fig.~\ref{fig:whale}, right).
+
+\subsubsection{Attack 2 --- Denial of service by an endless-loop contract}
+The attacker deployed a contract whose method \texttt{spin} jumps back to itself forever. \emph{Effect without protection:} run on NyxVM with gas metering switched off, a single call executed 18 million instructions in 5\,s without terminating. Because every node executes every contract call while validating a block, the first block containing such a call would freeze every validator at once, halting block production and finality. \emph{Response under NyxVM:} the attacker submitted 30 calls, each paying the largest fee allowed (500 tokens, 50{,}000 gas). Every call stopped with \texttt{out\_of\_gas} and was rolled back; the block gas limit admitted at most four such calls per block, spreading the attack over blocks 5--12; the chain produced 12 blocks in 12 slots and finality advanced from height 3 to 15 during the attack; an honest payment submitted at the same time was included normally; and the attacker paid 15{,}000 tokens for wasted work. All four nodes agreed on the finalized chain afterwards (Fig.~\ref{fig:attacks}, right).
+
+While building the contract layer we also found a weakness in our own first design: with a gas budget of fee $\times$ 100 and no upper bound, a wealthy attacker could buy a multi-million-step loop and make every node spend seconds validating one block. The per-transaction (50{,}000) and per-block (200{,}000) gas caps were added for this reason and are covered by a unit test.
+
+\begin{table*}[t]
+\centering
+\caption{Injected Security Attacks: Effect, Response and Resolution}
+\label{tab:attacks}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}L{2.6cm} L{3.6cm} L{4.4cm} Y@{}}
+\toprule
+\textbf{Attack} & \textbf{Effect without protection} & \textbf{Observed response} & \textbf{Resolution (implemented / planned)}\\
+\midrule
+Equivocation: two blocks for one slot, votes for both & Conflicting signed histories; risk of a network split or contradictory finality & Detected by all honest nodes in 1\,s; proof on chain in the next block; stake 500 $\to$ 250, 225 burned; finality 11 $\to$ 21; no conflicting finalized block & Implemented: evidence-based slashing, permanent exclusion, 10-block unbonding so the attacker cannot withdraw first. Planned: two-round finality as in Casper FFG for weaker honesty assumptions\\
+Endless-loop contract (denial of service), 30 maximum-fee calls & One call never terminates; every node freezes inside block validation; chain halts & 30/30 calls stopped by gas and rolled back; $\leq$ 4 calls per block; 12 blocks in 12 slots; honest payment included; attacker paid 15{,}000 tokens & Implemented: per-instruction gas, full fee forfeited on failure, 50k gas per transaction, 200k gas per block. Planned: a fee market that raises the gas price as blocks fill, so an attacker cannot cheaply crowd out other contract calls\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.49\textwidth]{fig/06_contract_escrow.png}\hfill
+\includegraphics[width=0.49\textwidth]{fig/07_contract_attack.png}
+\caption{Live dashboard during the contract scenarios. Left: after the escrow is released, all four nodes agree on the tip and the event feed lists each contract call with its gas and outcome. Right: during the endless-loop attack every \texttt{spin} call is reported as \texttt{OUT\_OF\_GAS}, while every block keeps being finalized one block behind the tip.}
+\label{fig:attacks}
+\end{figure*}
 
 \subsection{Throughput and Finality Latency}
-Table~\ref{tab:perf} reports the benchmark. Throughput is bounded by design rather than by the node: under Load B every block was filled to the 500-transaction limit, so the network cleared one full block per one-second slot (Fig.~\ref{fig:tput}). Across 50 blocks, finality followed a block by a median of 1.0\,s (90th percentile 1.03\,s, maximum 2.0\,s), because the votes for block $h$ are included in block $h{+}1$ (Fig.~\ref{fig:final}); the maximum occurred while a validator was offline and its slot remained empty.
+Table~\ref{tab:perf} reports the benchmark. Throughput is bounded by design rather than by the node: under Load B every block was filled to the 500-transaction limit, so the network cleared one full block per one-second slot (Fig.~\ref{fig:tput}). Across 49 blocks, finality followed a block by a median of 1.02\,s (90th percentile 1.03\,s, maximum 2.0\,s), because the votes for block $h$ are included in block $h{+}1$ (Fig.~\ref{fig:final}); the maximum occurred while a validator was offline and its slot remained empty.
 
 \begin{table}[t]
 \centering
@@ -473,11 +572,11 @@ Table~\ref{tab:perf} reports the benchmark. Throughput is bounded by design rath
 \midrule
 Transfers / sending accounts & 1{,}000 / 20 & 4{,}000 / 80\\
 Blocks needed & 2 & 9\\
-Throughput (transfers/s) & 509 & 446\\
+Throughput (transfers/s) & 498 & 448\\
 Submission to all included (s) & 1.6 & 8.9\\
 \midrule
-Finality latency, median / p90 / max & \multicolumn{2}{c}{1.0 / 1.03 / 2.0\,s (50 blocks)}\\
-Blocks produced during 15\,s outage & \multicolumn{2}{c}{13}\\
+Finality latency, median / p90 / max & \multicolumn{2}{c}{1.02 / 1.03 / 2.0\,s (49 blocks)}\\
+Blocks produced during 15\,s outage & \multicolumn{2}{c}{12}\\
 Recovery after restart & \multicolumn{2}{c}{0.71\,s}\\
 \bottomrule
 \end{tabular}
@@ -493,7 +592,7 @@ Recovery after restart & \multicolumn{2}{c}{0.71\,s}\\
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{fig/fig_finality.png}
-\caption{Distribution of finality latency over 50 blocks with one-second slots.}
+\caption{Distribution of finality latency over 49 blocks with one-second slots.}
 \label{fig:final}
 \end{figure}
 
@@ -516,6 +615,7 @@ Integer rounding capped reputation at 99.28\% & Gap-contraction form; reaches 10
 A demonstration claim depended on run-time numbers & Computed and printed per run\\
 Cap test did not exercise lottery or finality & Extended to both\\
 Honest validator may lose one sample after a reorganization; grandparent reorganizations possible & Documented as limitations\\
+Unbounded gas budget per contract transaction (found by the authors while adding contracts) & Per-transaction and per-block gas caps; unit test\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -532,9 +632,11 @@ Table~\ref{tab:cost} lists wall-clock times for each verification stage on the t
 \toprule
 \textbf{Stage} & \textbf{Wall time}\\
 \midrule
-Unit tests (30) & 0.6\,s\\
+Unit tests (39) & 0.7\,s\\
 Reputation simulation (300 blocks) & 5\,s\\
 Attack scenario (4 processes) & 40\,s\\
+Contract scenario (4 processes) & 30\,s\\
+Contract attack scenario (4 processes) & 45\,s\\
 End-to-end scenario (4 processes) & 2\,min\\
 Benchmark (4 processes, 5{,}000 transfers) & 2\,min\\
 \bottomrule
@@ -542,13 +644,13 @@ Benchmark (4 processes, 5{,}000 transfers) & 2\,min\\
 \end{table}
 
 \subsection{Limitations}
-Six limitations qualify the results. First, all nodes ran on one machine, so network latency is close to zero and the throughput figures reflect validation cost rather than propagation. Second, finality uses a single voting round; Casper FFG uses two rounds (justification and finalization) to remain safe under weaker assumptions about honest voting \cite{buterin2017}. Third, the cap cannot restrain a participant owning most of all stake and behaving reliably; above about 65\% of raw weight it loosens rather than inflate every other participant. Fourth, after a reorganization an honest validator that has already voted at that height loses one reputation sample, and a proposer can build on its grandparent to orphan a rival's block when the hash tie-break favours it. Fifth, block headers carry no state root, so a divergence between nodes would go undetected; the review found no source of divergence, but a state root would make this verifiable. Sixth, slot timing assumes clocks synchronized to within about one second.
+Seven limitations qualify the results. First, all nodes ran on one machine, so network latency is close to zero and the throughput figures reflect validation cost rather than propagation. Second, finality uses a single voting round; Casper FFG uses two rounds (justification and finalization) to remain safe under weaker assumptions about honest voting \cite{buterin2017}. Third, the cap cannot restrain a participant owning most of all stake and behaving reliably; above about 65\% of raw weight it loosens rather than inflate every other participant. Fourth, after a reorganization an honest validator that has already voted at that height loses one reputation sample, and a proposer can build on its grandparent to orphan a rival's block when the hash tie-break favours it. Fifth, block headers carry no state root, so a divergence between nodes would go undetected; the review found no source of divergence, but a state root would make this verifiable. Sixth, slot timing assumes clocks synchronized to within about one second. Seventh, the gas price is fixed: a wealthy attacker cannot halt the chain but can fill blocks with contract calls and delay other contract users, and contracts cannot yet call one another.
 
 %=====================================================================
 \section{Conclusion}
-This study built and evaluated NyxChain, a Layer-1 blockchain implemented from first principles, in which validator weight is the product of stake and recent reliability, a single validator's share is bounded without inflating the remainder, and blocks become irreversible once two thirds of weight has voted for them. Defining reputation as a moving average over verifiable duties made it both fair and self-correcting: validators performing equal work finished within 1.8 points of one another, a newcomer caught up with a founder, a validator with a long record lost its standing within 16 blocks of stopping, and a crashed validator recovered once it returned. The cap held an offline participant with eighteen times a regular stake to 30\% of the vote, which kept finality advancing where the uncapped configuration would have stalled it, while the boost limit ensured that small and unreliable validators were never handed decisive weight. Equivocation was detected and slashed within one block, and no conflicting block was ever finalized.
+This study built and evaluated NyxChain, a Layer-1 blockchain implemented from first principles, in which validator weight is the product of stake and recent reliability, a single validator's share is bounded without inflating the remainder, and blocks become irreversible once two thirds of weight has voted for them. Defining reputation as a moving average over verifiable duties made it both fair and self-correcting: validators performing equal work finished within 4.2 points of one another, a newcomer caught up with a founder, a validator with a long record lost its standing within 16 blocks of stopping, and a crashed validator recovered once it returned. The cap held an offline participant with eighteen times a regular stake to 30\% of the vote, which kept finality advancing where the uncapped configuration would have stalled it, while the boost limit ensured that small and unreliable validators were never handed decisive weight. Equivocation was detected and slashed within one block, and no conflicting block was ever finalized. The gas-metered contract layer ran an escrow identically on every node, and an injected endless-loop contract, which would halt an unmetered chain, was contained entirely by gas: blocks and finality never paused and the attacker paid for all of the wasted work.
 
-The independent review showed why the boost limit is necessary: a share cap enforced by water-filling alone transfers power to the smallest participants precisely when the network is most concentrated. The clearest next steps are two-round finality, a state root in each header, a proposer boost in fork choice to prevent grandparent reorganizations, private leader election using verifiable random functions as in Ouroboros Praos \cite{david2018}, and deployment across separate machines with simulated latency and partitions.
+The independent review showed why the boost limit is necessary: a share cap enforced by water-filling alone transfers power to the smallest participants precisely when the network is most concentrated. The clearest next steps are a fee market for contract gas, contract-to-contract calls, two-round finality, a state root in each header, a proposer boost in fork choice to prevent grandparent reorganizations, private leader election using verifiable random functions as in Ouroboros Praos \cite{david2018}, and deployment across separate machines with simulated latency and partitions.
 
 \begin{thebibliography}{00}
 \bibitem{nakamoto2008} S. Nakamoto, ``Bitcoin: A peer-to-peer electronic cash system,'' 2008. [Online]. Available: https://bitcoin.org/bitcoin.pdf
@@ -566,6 +668,9 @@ The independent review showed why the boost limit is necessary: a share cap enfo
 \bibitem{ongaro2014} D. Ongaro and J. Ousterhout, ``In search of an understandable consensus algorithm,'' in \textit{Proc. USENIX Annual Technical Conf. (ATC)}, Philadelphia, PA, USA, 2014, pp. 305--319.
 \bibitem{sompolinsky2015} Y. Sompolinsky and A. Zohar, ``Secure high-rate transaction processing in Bitcoin,'' in \textit{Proc. Financial Cryptography and Data Security (FC)}, 2015, pp. 507--527.
 \bibitem{sompolinsky2018} Y. Sompolinsky, S. Wyborski, and A. Zohar, ``PHANTOM and GHOSTDAG: A scalable generalization of Nakamoto consensus,'' Cryptology ePrint Archive, Paper 2018/104, 2018.
+\bibitem{wood2014} G. Wood, ``Ethereum: A secure decentralised generalised transaction ledger,'' Ethereum Project Yellow Paper, 2014.
+\bibitem{luu2016} L. Luu, D.-H. Chu, H. Olickel, P. Saxena, and A. Hobor, ``Making smart contracts smarter,'' in \textit{Proc. ACM SIGSAC Conf. Computer and Communications Security (CCS)}, Vienna, Austria, 2016, pp. 254--269.
+\bibitem{atzei2017} N. Atzei, M. Bartoletti, and T. Cimoli, ``A survey of attacks on Ethereum smart contracts (SoK),'' in \textit{Proc. 6th Int. Conf. Principles of Security and Trust (POST)}, Uppsala, Sweden, 2017, pp. 164--186.
 \bibitem{maymounkov2002} P. Maymounkov and D. Mazi\`eres, ``Kademlia: A peer-to-peer information system based on the XOR metric,'' in \textit{Proc. 1st Int. Workshop on Peer-to-Peer Systems (IPTPS)}, Cambridge, MA, USA, 2002, pp. 53--65.
 \end{thebibliography}
 
