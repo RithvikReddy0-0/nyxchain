@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NyxChain — a blockchain where trust is earned and expires</title>
+<meta name="description" content="NyxChain is a Layer-1 blockchain built from scratch: stake × recent reliability, a 30% voting cap, two-thirds finality, slashing, and a gas-metered smart-contract VM.">
+<meta property="og:title" content="NyxChain">
+<meta property="og:description" content="A Layer-1 blockchain where voting power is stake × recent reliability. Built from scratch in Python.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Ccircle cx='10' cy='16' r='3.2' fill='%237aa2f7'/%3E%3Ccircle cx='22' cy='16' r='3.2' fill='%23f2c46d'/%3E%3Cpath d='M13 16h6' stroke='%23edebf7' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.0.1/index.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5.0.1/index.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <a class="brand" href="#top" aria-label="NyxChain home">
+    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><circle cx="9" cy="16" r="4" fill="var(--v1)"/><circle cx="23" cy="16" r="4" fill="var(--gold)"/><path d="M13 16h6" stroke="currentColor" stroke-width="1.8"/></svg>
+    NyxChain
+  </a>
+  <nav aria-label="Sections">
+    <a href="#weight">Weight</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#contracts">Contracts</a>
+    <a href="#attacks">Attacks</a>
+    <a href="#results">Results</a>
+  </nav>
+  <a class="nav-cta" href="https://github.com/RithvikReddy0-0/nyxchain">GitHub</a>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="hero-copy">
+    <h1>Trust is earned,<br>and it expires.</h1>
+    <p class="lede">NyxChain is a Layer-1 blockchain we built from first principles. A validator's vote is its stake multiplied by how reliably it has worked over the last ~50 blocks, no one can hold more than 30% of the vote, and a block is final once two thirds of the weight has signed it.</p>
+    <div class="hero-actions">
+      <a class="btn primary" href="assets/NyxChain_IEEE_Paper.pdf">Read the paper</a>
+      <a class="btn" href="https://github.com/RithvikReddy0-0/nyxchain">View the code</a>
+    </div>
+  </div>
+
+  <div class="sim" id="sim" aria-label="Live simulation of a NyxChain network">
+    <div class="sim-head">
+      <div class="sim-stats" role="status" aria-live="off">
+        <div><span class="k">Height</span><span class="v" id="st-height">0</span></div>
+        <div><span class="k">Finalized</span><span class="v gold" id="st-final">0</span></div>
+        <div><span class="k">Online weight</span><span class="v" id="st-online">100%</span></div>
+        <div><span class="k">Finality</span><span class="v" id="st-state">running</span></div>
+      </div>
+      <button class="ghost small" id="sim-pause" aria-pressed="false">Pause</button>
+    </div>
+
+    <div class="chain" id="chain" aria-hidden="true"></div>
+    <div class="halt" id="halt" hidden>
+      <p><strong>Every validator is stuck inside <code>spin()</code>.</strong> Gas metering is off, so the call never ends and no node can finish validating the block.</p>
+      <p class="mono"><span id="halt-steps">0</span> instructions executed, still running</p>
+      <button class="btn primary small" id="halt-restart">Restart with gas metering on</button>
+    </div>
+
+    <div class="sim-body">
+      <table class="vals" aria-label="Validators">
+        <thead><tr><th scope="col">Validator</th><th scope="col">Stake</th><th scope="col">Reputation</th><th scope="col">Vote share</th><th scope="col"><span class="sr">Status</span></th></tr></thead>
+        <tbody id="vals"></tbody>
+      </table>
+      <ol class="log" id="log" aria-label="Event log" aria-live="polite"></ol>
+    </div>
+
+    <div class="controls" role="group" aria-label="Try something">
+      <button class="ctl" id="c-crash" aria-pressed="false">Take node3 offline</button>
+      <button class="ctl" id="c-whale">Add an offline whale</button>
+      <button class="ctl" id="c-equiv">Make node4 double-sign</button>
+      <button class="ctl" id="c-loop">Send 30 endless-loop calls</button>
+      <span class="sep" aria-hidden="true"></span>
+      <label class="switch"><input type="checkbox" id="t-cap" checked> 30% cap</label>
+      <label class="switch"><input type="checkbox" id="t-gas" checked> Gas metering</label>
+      <button class="ghost small" id="c-reset">Reset</button>
+    </div>
+    <p class="fine">A simplified model of the protocol running in your browser, with the real parameters. Measured numbers from the Python implementation are in <a href="#results">Results</a>.</p>
+  </div>
+</section>
+
+<section class="sec" id="weight">
+  <div class="sec-head">
+    <h2>Voting power has to be earned, and kept earning</h2>
+    <p>In proof of stake, weight is stake: buy coins and you have influence today. In reputation systems, reputation piles up forever. NyxChain does neither.</p>
+  </div>
+
+  <div class="split">
+    <div class="prose">
+      <h3>Weight = stake × reputation</h3>
+      <p>Reputation is <em>recent reliability</em>: an exponentially weighted average of on-chain duties, a proposed block or a vote that arrived on time counts 1, a missed one counts 0.</p>
+      <div class="formula" aria-label="r becomes d times r plus one minus d times x">r ← d·r + (1 − d)·x <span>d = 0.9862, half-life ≈ 50 blocks</span></div>
+      <ul class="facts">
+        <li>Genesis validators start at 50%, newcomers at 10%: buying stake buys nothing until you show up.</li>
+        <li>A missed slot costs the whole network a second, so it counts as five failures.</li>
+        <li>Old work fades, so the same work earns the same score whenever you joined.</li>
+        <li>Floor of 5%, so a recovered node can vote and earn its way back.</li>
+      </ul>
+    </div>
+    <figure class="chart-fig">
+      <svg id="rep-chart" viewBox="0 0 560 320" role="img" aria-labelledby="rep-title rep-desc"><title id="rep-title">Reputation over 350 blocks</title><desc id="rep-desc">A founder stays near 100%, a newcomer climbs from 10% to the same level, a validator that crashes falls and recovers, and one that quits fades towards the 5% floor.</desc></svg>
+      <figcaption>Four validators over 350 blocks with the real decay factor. The newcomer catches the founder; the one that quits fades to the floor.</figcaption>
+    </figure>
+  </div>
+
+  <div class="split reverse">
+    <div class="prose">
+      <h3>No one gets more than 30%</h3>
+      <p>Weights above the cap are pulled down to a common level (water-filling), and the cap is raised if needed so nobody else's share more than doubles.</p>
+      <p>The point is liveness: finality needs two thirds of the weight. If one validator holds more than a third and goes offline, the chain stops finalizing. Drag the slider to see where that line is.</p>
+      <label class="range">
+        <span>Largest validator's raw weight: <strong id="cap-raw">41%</strong></span>
+        <input type="range" id="cap-slider" min="5" max="90" value="41" aria-describedby="cap-out">
+      </label>
+    </div>
+    <div class="cap-box" id="cap-out" aria-live="polite">
+      <div class="bars" id="cap-bars"></div>
+      <p class="cap-verdict" id="cap-verdict"></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="architecture">
+  <div class="sec-head">
+    <h2>One program, every node</h2>
+    <p>Each validator runs the same Python process: an HTTP API for wallets and the explorer, TCP gossip to other nodes, and a chain that validates, executes and finalizes blocks.</p>
+  </div>
+
+  <div class="arch" role="img" aria-label="Architecture: wallet CLI and dashboard talk to a node over HTTP; nodes gossip over TCP; inside a node, the mempool feeds the chain, which uses consensus, state and the NyxVM contract engine; everything rests on data formats and Ed25519 and SHA-256 cryptography.">
+    <div class="arch-row edge">
+      <div class="box">Wallet CLI<small>signs locally with Ed25519</small></div>
+      <div class="box">Dashboard<small>polls the HTTP API</small></div>
+      <div class="box">Other validators<small>run identical software</small></div>
+    </div>
+    <div class="arch-links"><span>HTTP /tx /block /contract</span><span>TCP gossip: txs, blocks, votes, evidence</span></div>
+    <div class="arch-node">
+      <div class="node-title">Node</div>
+      <div class="arch-grid">
+        <div class="box">Mempool<small>fee-ordered, gas-limited packing</small></div>
+        <div class="box hl">Chain<small>validate, execute, fork choice, finality</small></div>
+        <div class="box">Consensus<small>slot leader, reputation, cap</small></div>
+        <div class="box">State<small>balances, stakes, reputation, unbonding</small></div>
+        <div class="box vm">NyxVM<small>gas-metered contract calls</small></div>
+        <div class="box">Contract storage<small>per-contract key/value</small></div>
+      </div>
+      <div class="arch-base"><span>Blocks: header + Merkle root</span><span>Transactions: transfer · stake · unstake · deploy · call</span><span>Votes · Evidence</span></div>
+      <div class="arch-base crypto"><span>Ed25519 signatures</span><span>SHA-256 over canonical JSON</span><span>Merkle trees</span></div>
+    </div>
+  </div>
+
+  <h3 class="flow-title">What happens to one contract call</h3>
+  <ol class="flow">
+    <li><b>Wallet</b> builds the call, signs it with the private key and POSTs it to any node.</li>
+    <li><b>Node API</b> checks format, signature, nonce, balance and fee, then adds it to the mempool.</li>
+    <li><b>Gossip</b> forwards the transaction to every peer.</li>
+    <li><b>Slot leader</b>, chosen from the parent hash with probability ∝ weight, packs it into a block under the gas limit.</li>
+    <li><b>Gossip</b> carries the block to every node.</li>
+    <li><b>Each validator</b> checks the proposer, signatures, Merkle root and nonces.</li>
+    <li><b>NyxVM</b> runs the call with its gas budget, reading and writing contract storage.</li>
+    <li><b>State</b> commits storage, transfers and a receipt (ok, reverted, or out of gas).</li>
+    <li><b>Validators</b> sign a vote for the block and gossip it.</li>
+    <li><b>The next block</b> carries the votes on chain.</li>
+    <li><b>Finality</b>: once votes from ⅔ of the weight are in, the block can never be reverted.</li>
+    <li><b>Wallet</b> reads the receipt and storage back over HTTP.</li>
+  </ol>
+</section>
+
+<section class="sec" id="contracts">
+  <div class="sec-head">
+    <h2>NyxVM: contracts with a meter running</h2>
+    <p>A small deterministic stack machine with its own assembly language. Every validator runs every call, so every instruction costs gas: 1 per step, 5 to read storage, 20 to write, 25 to send coins. The fee buys the gas (1 NYX = 100 gas), capped at 50,000 per transaction and 200,000 per block.</p>
+  </div>
+
+  <div class="vm-play">
+    <div class="vm-code">
+      <div class="tabs" role="tablist" aria-label="Contract">
+        <button role="tab" aria-selected="true" id="tab-escrow" data-prog="escrow">escrow.nyxasm</button>
+        <button role="tab" aria-selected="false" id="tab-loop" data-prog="loop">loop_attack.nyxasm</button>
+      </div>
+      <pre class="code" id="code" tabindex="0"></pre>
+    </div>
+    <div class="vm-run">
+      <p class="vm-intro" id="vm-intro"></p>
+      <form id="vm-form" class="vm-form">
+        <label>Caller<select id="f-caller"></select></label>
+        <label>Method<select id="f-method"></select></label>
+        <label>Coins sent<input id="f-value" type="number" min="0" step="1" value="0"></label>
+        <label>Fee (NYX)<input id="f-fee" type="number" min="1" max="500" step="1" value="5"></label>
+        <label class="chk"><input type="checkbox" id="f-meter" checked> Gas metering</label>
+        <button class="btn primary" type="submit">Send call</button>
+        <button class="ghost" type="button" id="vm-redeploy">Redeploy</button>
+      </form>
+      <div class="receipt" id="receipt" aria-live="polite"></div>
+      <div class="vm-state">
+        <div><h4>Contract storage</h4><dl id="storage"></dl></div>
+        <div><h4>Balances</h4><dl id="balances"></dl></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="attacks">
+  <div class="sec-head">
+    <h2>Two attacks we injected on purpose</h2>
+    <p>Both ran against the live four-validator network. For each: what it would do without protection, what actually happened, and what is still left to fix.</p>
+  </div>
+
+  <article class="attack">
+    <div class="attack-text">
+      <h3>A validator signs two blocks for one slot</h3>
+      <dl>
+        <dt>The attack</dt><dd>node4, leader for slot 7, signed two different blocks, sent one to a single peer and the other to the rest, and voted for both.</dd>
+        <dt>Without protection</dt><dd>Two conflicting histories, both signed by a legitimate proposer: the network could split or finalize contradictory payments.</dd>
+        <dt>What happened</dt><dd>All three honest nodes caught it within a second and block 8 carried the proof. Stake fell from 500 to 250, with 225 burned and 25 paid to the reporter, and node4 was removed. Finality kept moving, 11 to 21, and no conflicting block was ever finalized.</dd>
+        <dt>Still to do</dt><dd>Two-round finality in the style of Casper FFG, for weaker network assumptions.</dd>
+      </dl>
+    </div>
+    <figure><img src="assets/05_byzantine_slashed.webp" alt="Dashboard after the attack: node4 marked slashed with half its stake" loading="lazy" width="1400" height="1458"></figure>
+  </article>
+
+  <article class="attack">
+    <div class="attack-text">
+      <h3>A contract that never stops</h3>
+      <dl>
+        <dt>The attack</dt><dd>A contract whose <code>spin</code> method jumps back to itself forever, called 30 times at the maximum fee of 500 NYX each.</dd>
+        <dt>Without protection</dt><dd>With metering switched off, one call ran 18 million instructions in 5 seconds and kept going. Every node executes every call, so the first block containing it would freeze the whole chain.</dd>
+        <dt>What happened</dt><dd>30 of 30 calls ran out of gas and were rolled back. The block gas limit let in at most four per block, so the chain made 12 blocks in 12 slots, finality went from 3 to 15, an honest payment got through, and the attacker paid 15,000 NYX for nothing.</dd>
+        <dt>Still to do</dt><dd>A fee market, so the gas price rises as blocks fill and nobody can crowd out other contract users cheaply.</dd>
+      </dl>
+    </div>
+    <figure><img src="assets/07_contract_attack.webp" alt="Dashboard during the attack: every spin call reported as out of gas while blocks keep finalizing" loading="lazy" width="1400" height="1458"></figure>
+  </article>
+</section>
+
+<section class="sec" id="results">
+  <div class="sec-head">
+    <h2>Measured, not simulated</h2>
+    <p>Four validators with one-second slots on one machine. Every number here comes from scripts in the repository, with logs and screenshots in the proof folder.</p>
+  </div>
+  <div class="results">
+    <div class="metric"><b>448–498</b><span>transfers per second</span></div>
+    <div class="metric"><b>1.02 s</b><span>median time to finality, over 49 blocks</span></div>
+    <div class="metric"><b>0.71 s</b><span>for a crashed validator to resync after restart</span></div>
+    <div class="metric"><b>87 / 87</b><span>checks passing: 39 unit tests and 48 end-to-end</span></div>
+  </div>
+  <table class="rtable">
+    <caption>End-to-end scenarios on the live network</caption>
+    <thead><tr><th scope="col">Scenario</th><th scope="col">What was checked</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr><td>Crash</td><td>node3 offline for 20 slots</td><td>15 blocks made, finality 16 → 31, its reputation 63% → 38%</td></tr>
+      <tr><td>Restart</td><td>node3 catches up from disk</td><td>all four at height 35</td></tr>
+      <tr><td>Equal work</td><td>three running validators</td><td>71%, 75%, 72% reputation</td></tr>
+      <tr><td>Newcomer</td><td>joins with new stake</td><td>10% reputation against the founders' 50%</td></tr>
+      <tr><td>Whale</td><td>41% of raw weight, offline</td><td>held to 29.97%; finality 36 → 45</td></tr>
+      <tr><td>Escrow</td><td>deploy, deposit, release</td><td>312, 81 and 105 gas; the seller's own release reverted</td></tr>
+      <tr><td>Agreement</td><td>after every scenario</td><td>identical finalized block on all four nodes</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="sec team" id="team">
+  <div class="sec-head">
+    <h2>Built by</h2>
+    <p>Blockchain course project, Amrita Vishwa Vidyapeetham, Bengaluru.</p>
+  </div>
+  <ul class="people">
+    <li><b>Mukkara Rithvik Reddy</b><span>BL.EN.U4CSE23264</span></li>
+    <li><b>Aman Aggarwal</b><span>BL.EN.U4CSE23206</span></li>
+    <li><b>Harsh Vardan Singh</b><span>BL.EN.U4CSE23222</span></li>
+  </ul>
+  <div class="downloads">
+    <a class="btn primary" href="assets/NyxChain_IEEE_Paper.pdf">IEEE paper (PDF)</a>
+    <a class="btn" href="assets/NyxChain_Presentation.pptx">Slides (PPTX)</a>
+    <a class="btn" href="https://github.com/RithvikReddy0-0/nyxchain">Source on GitHub</a>
+  </div>
+  <pre class="run"><code>git clone https://github.com/RithvikReddy0-0/nyxchain
+cd nyxchain && pip install -r requirements.txt
+python scripts/demo.py   # 4 validators: payments, crash, whale (~2 min)
+python -m pytest -q      # 39 unit tests</code></pre>
+</section>
+</main>
+
+<footer class="foot">
+  <span>NyxChain, 2026</span>
+  <a href="https://rithvikreddy.dev">rithvikreddy.dev</a>
+</footer>
+
+<script src="vm.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
