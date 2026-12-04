@@ -83,6 +83,28 @@ Reputation-based designs \cite{yu2019,aluko2021} address the first consequence b
 \subsection{Relevance}
 The questions above are not confined to public cryptocurrencies. Consortium ledgers, inter-institutional record systems and campus-scale deployments face the same choice of who may write, how quickly a write becomes final, and what prevents one member from dominating. A design in which influence must be earned, fades when it is no longer earned, and is bounded for any single member is directly applicable to such settings.
 
+\subsection{Why a Blockchain}
+A blockchain is slower and more expensive than a database: every validator stores every block and re-executes every transaction. It is justified only when the parties who must agree on a record do not trust any one of them to keep it. The escrow scenario used throughout this paper is such a case: a buyer, a seller and an arbiter each have a reason to alter the record in their own favour. Table~\ref{tab:why} compares the two designs for that scenario. Where one operator is trusted by all parties, a database is the better choice.
+
+\begin{table}[t]
+\centering
+\caption{Central Server versus NyxChain for a Three-Party Escrow}
+\label{tab:why}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L{1.55cm} L{2.2cm} Y@{}}
+\toprule
+\textbf{Question} & \textbf{Central server} & \textbf{NyxChain}\\
+\midrule
+Who controls the record? & One operator & Every validator holds a copy; changes need $\frac{2}{3}$ of the weight\\
+Can history be rewritten? & By the operator & No: hash-linked blocks; final blocks never revert\\
+Failure of one machine & Service stops & Finality continued with 1 of 4 validators offline\\
+Who holds escrowed funds? & A trusted intermediary & The contract, under its coded rules\\
+Who can audit? & Operator-permitted parties & Anyone, by replaying the chain and checking signatures\\
+Cost & Fast and cheap & $\approx$1\,s finality, 448--498 tx/s; all nodes repeat the work\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \subsection{Design Objectives}
 The system was built against the targets in Table~\ref{tab:targets}, each chosen to reflect a property that a reviewer of a consensus protocol would check first.
 
@@ -116,6 +138,30 @@ This section describes the software platform, the network configurations, the wo
 
 \subsection{Software Platform}
 The implementation is written in Python 3. Its only dependency outside the standard library is the \texttt{cryptography} package, which supplies Ed25519 signatures; hashing uses SHA-256. Nodes communicate over TCP with newline-delimited JSON messages, persist accepted blocks to an append-only file, and expose an HTTP interface that serves both a JSON API and a browser dashboard. Experiments were run on a single host with two CPU cores; all nodes therefore share one machine and network latency is close to zero.
+
+\subsection{Blockchain Tools and Techniques, and Rationale}
+Table~\ref{tab:tools} lists each blockchain technique used, its role, and the reason it was chosen over the alternatives. No blockchain framework (such as Ethereum or Hyperledger Fabric) is used: a framework fixes the consensus protocol, which is the subject of this work.
+
+\begin{table}[t]
+\centering
+\caption{Blockchain Tools and Techniques Used, with Rationale}
+\label{tab:tools}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L{1.75cm} L{1.85cm} Y@{}}
+\toprule
+\textbf{Technique} & \textbf{Role} & \textbf{Why chosen}\\
+\midrule
+Ed25519 & Signs transactions, blocks, votes & Fast; 64-byte signatures; deterministic, so no per-signature random nonce can leak the key as in ECDSA\\
+SHA-256 & Hashes, addresses, Merkle trees & Standard collision-resistant hash; in the Python standard library\\
+Merkle tree & Header commits to block body & Any change alters the root; permits short inclusion proofs\\
+Stake $\times$ reputation PoS & Leader choice, voting weight & No mining energy; influence cannot be bought instantly\\
+$\frac{2}{3}$ BFT finality & Irreversibility & Deterministic finality in about one slot\\
+Slashing, unbonding & Deterrence & Equivocation costs half the stake; funds stay slashable for 10 blocks\\
+NyxVM with gas & Smart contracts & Deterministic on every node; gas bounds the work per call and per block\\
+TCP gossip, HTTP API & Networking, wallets & No central server; any wallet or explorer can use any node\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \subsection{Network Configurations}
 Each experiment generates a fresh network, consisting of key pairs, a genesis document and per-node configuration, with the genesis time set a few seconds in the future so that every node starts from slot zero. Table~\ref{tab:configs} lists the configurations. Each node is given the address of a single seed peer and must discover the remainder through peer exchange.
@@ -524,6 +570,32 @@ Agreement & Identical storage and balance on all 4 nodes; finalized & ---\\
 \end{tabularx}
 \end{table}
 
+\subsection{Security Risks Considered}
+Before injecting attacks, we listed the risks a Layer-1 chain must address. Table~\ref{tab:threats} gives each risk, the mechanism that counters it, and how the mechanism was checked: by a unit test, by a deliberate attack on the live network, or not at all.
+
+\begin{table}[t]
+\centering
+\caption{Security Risks Considered and Their Treatment}
+\label{tab:threats}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L{1.8cm} Y L{1.15cm}@{}}
+\toprule
+\textbf{Risk} & \textbf{Counter-measure} & \textbf{Checked by}\\
+\midrule
+Forged transaction & Ed25519 signature verified by every node & Unit test\\
+Replay, double spend & Per-account nonce; final blocks never revert & Unit test\\
+Equivocation & On-chain evidence; 50\% slash; removal & Attack 1\\
+Escape before penalty & 10-block unbonding, still slashable & Unit test\\
+Concentration & 30\% voting cap with boost limit & Live demo\\
+Bought influence, Sybil & Weight requires stake; newcomers start at 10\% reputation & Live demo\\
+Non-terminating contract & Gas per instruction; 50k per tx, 200k per block; fee kept on failure & Attack 2\\
+Transaction spam & Minimum fee; 500 transactions per block & Design only\\
+History rewriting & Hash-linked headers; finalized-first fork choice & Unit test\\
+Eclipse, long-range, clock skew & Not addressed (Section~\ref{sec:limits}) & Open\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \subsection{Security Attack Injection and Analysis}\label{sec:attacks}
 Two attacks were deliberately injected into the running system. For each, Table~\ref{tab:attacks} gives the attack, its effect, how the system responded, and the plan for the residual risk.
 
@@ -643,8 +715,8 @@ Benchmark (4 processes, 5{,}000 transfers) & 2\,min\\
 \end{tabular}
 \end{table}
 
-\subsection{Limitations}
-Seven limitations qualify the results. First, all nodes ran on one machine, so network latency is close to zero and the throughput figures reflect validation cost rather than propagation. Second, finality uses a single voting round; Casper FFG uses two rounds (justification and finalization) to remain safe under weaker assumptions about honest voting \cite{buterin2017}. Third, the cap cannot restrain a participant owning most of all stake and behaving reliably; above about 65\% of raw weight it loosens rather than inflate every other participant. Fourth, after a reorganization an honest validator that has already voted at that height loses one reputation sample, and a proposer can build on its grandparent to orphan a rival's block when the hash tie-break favours it. Fifth, block headers carry no state root, so a divergence between nodes would go undetected; the review found no source of divergence, but a state root would make this verifiable. Sixth, slot timing assumes clocks synchronized to within about one second. Seventh, the gas price is fixed: a wealthy attacker cannot halt the chain but can fill blocks with contract calls and delay other contract users, and contracts cannot yet call one another.
+\subsection{Limitations}\label{sec:limits}
+Eight limitations qualify the results. First, all nodes ran on one machine, so network latency is close to zero and the throughput figures reflect validation cost rather than propagation. Second, finality uses a single voting round; Casper FFG uses two rounds (justification and finalization) to remain safe under weaker assumptions about honest voting \cite{buterin2017}. Third, the cap cannot restrain a participant owning most of all stake and behaving reliably; above about 65\% of raw weight it loosens rather than inflate every other participant. Fourth, after a reorganization an honest validator that has already voted at that height loses one reputation sample, and a proposer can build on its grandparent to orphan a rival's block when the hash tie-break favours it. Fifth, block headers carry no state root, so a divergence between nodes would go undetected; the review found no source of divergence, but a state root would make this verifiable. Sixth, slot timing assumes clocks synchronized to within about one second. Seventh, the gas price is fixed: a wealthy attacker cannot halt the chain but can fill blocks with contract calls and delay other contract users, and contracts cannot yet call one another. Eighth, eclipse and long-range attacks are not addressed: a node trusts the peers it is configured with, and a newly joining node has no trusted checkpoint against which to reject an alternative history rebuilt from old keys.
 
 %=====================================================================
 \section{Conclusion}
