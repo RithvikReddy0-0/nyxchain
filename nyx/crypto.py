@@ -4,12 +4,17 @@ import json
 import os
 from collections import OrderedDict
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import (
-    Ed25519PrivateKey,
-    Ed25519PublicKey,
-)
+try:  # fast path: the `cryptography` package (compiled code)
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+        Ed25519PrivateKey,
+        Ed25519PublicKey,
+    )
+    BACKEND = "cryptography"
+except ImportError:  # e.g. Windows Smart App Control blocks its DLL: same algorithm in pure Python
+    from . import ed25519_py
+    BACKEND = "pure-python"
 
 ADDRESS_PREFIX = "nyx"
 ADDRESS_LEN = len(ADDRESS_PREFIX) + 40
@@ -51,31 +56,34 @@ def is_pubkey(s) -> bool:
 class KeyPair:
     """An Ed25519 signing key and the address derived from it."""
 
-    def __init__(self, sk: Ed25519PrivateKey):
-        self._sk = sk
-        self.public_hex = sk.public_key().public_bytes(
-            serialization.Encoding.Raw, serialization.PublicFormat.Raw
-        ).hex()
+    def __init__(self, secret: bytes):
+        self._secret = secret                       # 32-byte Ed25519 private key
+        if BACKEND == "cryptography":
+            self._sk = Ed25519PrivateKey.from_private_bytes(secret)
+            self.public_hex = self._sk.public_key().public_bytes(
+                serialization.Encoding.Raw, serialization.PublicFormat.Raw
+            ).hex()
+        else:
+            self._sk = None
+            self.public_hex = ed25519_py.public_key(secret).hex()
         self.address = address_from_pubkey(self.public_hex)
 
     @classmethod
     def generate(cls) -> "KeyPair":
-        return cls(Ed25519PrivateKey.generate())
+        return cls(os.urandom(32))
 
     @classmethod
     def from_private_hex(cls, h: str) -> "KeyPair":
-        return cls(Ed25519PrivateKey.from_private_bytes(bytes.fromhex(h)))
+        return cls(bytes.fromhex(h))
 
     @property
     def private_hex(self) -> str:
-        return self._sk.private_bytes(
-            serialization.Encoding.Raw,
-            serialization.PrivateFormat.Raw,
-            serialization.NoEncryption(),
-        ).hex()
+        return self._secret.hex()
 
     def sign(self, msg: bytes) -> str:
-        return self._sk.sign(msg).hex()
+        if self._sk is not None:
+            return self._sk.sign(msg).hex()
+        return ed25519_py.sign(self._secret, msg).hex()
 
     def save(self, path: str) -> None:
         with open(path, "w") as f:
@@ -107,9 +115,12 @@ def verify(pub_hex: str, msg: bytes, sig_hex: str) -> bool:
     if hit is not None:
         return hit
     try:
-        Ed25519PublicKey.from_public_bytes(bytes.fromhex(pub_hex)).verify(bytes.fromhex(sig_hex), msg)
-        ok = True
-    except (InvalidSignature, ValueError, TypeError):
+        if BACKEND == "cryptography":
+            Ed25519PublicKey.from_public_bytes(bytes.fromhex(pub_hex)).verify(bytes.fromhex(sig_hex), msg)
+            ok = True
+        else:
+            ok = ed25519_py.verify(bytes.fromhex(pub_hex), msg, bytes.fromhex(sig_hex))
+    except Exception:
         ok = False
     _verified[key] = ok
     if len(_verified) > _CACHE_MAX:
